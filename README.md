@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" width="128" alt=""></p>
+<p align="center"><img src="assets/banner.png" alt="Sonoff R5 for Home Assistant"></p>
 
 # Sonoff R5 for Home Assistant
 
@@ -39,7 +39,7 @@ folder of your Home Assistant configuration, then restart.
 
 ## Mapping buttons without YAML
 
-On the integration page, open the menu of a remote → **Configure buttons** →
+On the integration page, press the gear icon ⚙ on the row of the remote →
 *Add an action to a button* → press the button on the remote the way you want
 to use it (short, double or long) → choose the action (toggle, turn on, turn
 off, scene, script) and the entities. Mappings work immediately and can be
@@ -121,8 +121,7 @@ fără MQTT, fără gateway eWeLink.
 
 ## Maparea butoanelor, fără YAML
 
-În pagina integrării, deschide meniul telecomenzii → **Configurează butoanele**
-→ *Adaugă o acțiune pe un buton* → apasă butonul pe telecomandă așa cum vrei
+În pagina integrării, apasă rotița ⚙ de pe rândul telecomenzii → *Adaugă o acțiune pe un buton* → apasă butonul pe telecomandă așa cum vrei
 să-l folosești (scurt, dublu sau lung) → alege acțiunea (comută, pornește,
 oprește, scenă, script) și entitățile. Mapările funcționează imediat și se pot
 șterge din același dialog. Cât dialogul așteaptă o apăsare, acea apăsare nu
