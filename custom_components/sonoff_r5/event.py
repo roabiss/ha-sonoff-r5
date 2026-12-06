@@ -11,6 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import R5ConfigEntry
 from .const import CONF_DEVICE_ID, CONF_MODEL, DOMAIN, SUBENTRY_REMOTE
 from .hub import R5Hub
+from .panel import PANEL_URL
 from .protocol import ACTIONS, ButtonPress, button_count
 
 
@@ -28,7 +29,9 @@ async def async_setup_entry(
         model: str = subentry.data[CONF_MODEL]
         async_add_entities(
             (
-                R5ButtonEvent(hub, device_id, model, subentry.title, button)
+                R5ButtonEvent(
+                    hub, device_id, model, subentry.title, button, subentry.subentry_id
+                )
                 for button in range(1, button_count(model) + 1)
             ),
             config_subentry_id=subentry.subentry_id,
@@ -45,7 +48,13 @@ class R5ButtonEvent(EventEntity):
     _attr_translation_key = "button"
 
     def __init__(
-        self, hub: R5Hub, device_id: str, model: str, name: str, button: int
+        self,
+        hub: R5Hub,
+        device_id: str,
+        model: str,
+        name: str,
+        button: int,
+        subentry_id: str,
     ) -> None:
         """Initialize the entity."""
         self._hub = hub
@@ -59,6 +68,7 @@ class R5ButtonEvent(EventEntity):
             manufacturer="SONOFF",
             model=model,
             serial_number=device_id,
+            configuration_url=f"homeassistant://{PANEL_URL}?remote={subentry_id}",
         )
 
     async def async_added_to_hass(self) -> None:

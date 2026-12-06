@@ -10,7 +10,7 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 
 from bleak.backends.device import BLEDevice  # noqa: E402
 from bleak.backends.scanner import AdvertisementData  # noqa: E402
-from homeassistant.components import bluetooth  # noqa: E402
+from homeassistant.components import bluetooth, frontend  # noqa: E402
 from homeassistant.components.bluetooth import (  # noqa: E402
     BluetoothServiceInfoBleak,
 )
@@ -455,3 +455,130 @@ async def test_device_trigger(hass):
     _inject(hass, PROXY_A, _packet(5, 1, 3))
     await hass.async_block_till_done()
     assert len(calls) == 1
+
+
+# ----- visual editor: panel and websocket commands ---------------------------
+
+
+async def test_panel_is_registered_but_not_in_sidebar(hass):
+    entry = await _setup(hass)
+    panel = hass.data[frontend.DATA_PANELS]["sonoff-r5"]
+    assert panel.sidebar_title is None
+    assert panel.require_admin is True
+    assert panel.config_panel_domain == DOMAIN
+    assert panel.config["_panel_custom"]["module_url"].startswith(
+        "/sonoff_r5_static/panel.js?v="
+    )
+
+    subentry_id = next(iter(entry.subentries))
+    device = dr.async_get(hass).async_get_device({(DOMAIN, "5ADFA1D7")})
+    assert device.configuration_url == f"homeassistant://sonoff-r5?remote={subentry_id}"
+
+    result = await _reconfigure(hass, entry)
+    assert f"(/sonoff-r5?remote={subentry_id})" in result["description_placeholders"][
+        "visual"
+    ]
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert "sonoff-r5" not in hass.data[frontend.DATA_PANELS]
+    assert await hass.config_entries.async_setup(entry.entry_id)  # and back
+    assert "sonoff-r5" in hass.data[frontend.DATA_PANELS]
+
+
+async def test_panel_script_is_served(hass, hass_client):
+    await _setup(hass)
+    client = await hass_client()
+    response = await client.get("/sonoff_r5_static/panel.js")
+    assert response.status == 200
+    assert "sonoff-r5-panel" in await response.text()
+
+
+async def test_websocket_editor(hass, hass_ws_client):
+    entry = await _setup(hass)
+    subentry_id = next(iter(entry.subentries))
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": "sonoff_r5/remotes"})
+    msg = await client.receive_json()
+    assert msg["success"]
+    assert msg["result"]["remotes"] == [
+        {
+            "subentry_id": subentry_id,
+            "name": "R5.2",
+            "remote_id": "5ADFA1D7",
+            "model": "R5",
+            "buttons": 6,
+            "mappings": [],
+        }
+    ]
+    assert "scene" in msg["result"]["domains"]
+
+    async def set_button(button, actions):
+        await client.send_json_auto_id(
+            {
+                "type": "sonoff_r5/set_button",
+                "subentry_id": subentry_id,
+                "button": button,
+                "actions": actions,
+            }
+        )
+        return await client.receive_json()
+
+    msg = await set_button(2, {"short": {"kind": "toggle", "entities": []}})
+    assert msg["error"]["code"] == "no_entities"
+    msg = await set_button(2, {"hold": {"kind": "toggle", "entities": ["scene.x"]}})
+    assert msg["error"]["code"] == "scene_only_on"
+    msg = await set_button(2, {"short": {"kind": "explode", "entities": ["light.b"]}})
+    assert not msg["success"]
+
+    msg = await set_button(
+        2,
+        {
+            "short": {"kind": "toggle", "entities": ["light.b", "light.b"]},
+            "double": {"kind": "none", "entities": []},
+            "hold": {"kind": "turn_on", "entities": ["scene.seara"]},
+        },
+    )
+    assert msg["success"]
+    assert msg["result"]["mappings"] == [
+        {"button": 2, "action": "short", "kind": "toggle", "entities": ["light.b"]},
+        {
+            "button": 2,
+            "action": "hold",
+            "kind": "turn_on",
+            "entities": ["scene.seara"],
+        },
+    ]
+
+    # It applies immediately, without a reload.
+    _inject(hass, PROXY_A, _packet(2, 0, 1))
+    await hass.async_block_till_done()
+    assert len(toggles) == 1
+    assert hass.states.get("event.r5_2_button_2") is not None
+
+    # Setting another button keeps this one; clearing removes only that one.
+    msg = await set_button(5, {"short": {"kind": "turn_off", "entities": ["light.a"]}})
+    assert len(msg["result"]["mappings"]) == 3
+    msg = await set_button(2, {})
+    assert [item["button"] for item in msg["result"]["mappings"]] == [5]
+
+    msg = await set_button(2, {"short": {"kind": "toggle", "entities": ["light.b"]}})
+    await client.send_json_auto_id(
+        {
+            "type": "sonoff_r5/set_button",
+            "subentry_id": "missing",
+            "button": 1,
+            "actions": {},
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_found"
+
+
+async def test_websocket_needs_admin(hass, hass_ws_client, hass_admin_user):
+    await _setup(hass)
+    hass_admin_user.groups = []
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "sonoff_r5/remotes"})
+    msg = await client.receive_json()
+    assert msg["error"]["code"] == "unauthorized"

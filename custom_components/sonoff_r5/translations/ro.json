@@ -31,7 +31,7 @@
         },
         "buttons": {
           "title": "Butoanele telecomenzii {name}",
-          "description": "Alege un buton ca să stabilești ce face la apăsare scurtă, dublă și lungă."
+          "description": "{visual}Sau alege aici un buton ca să stabilești ce face la apăsare scurtă, dublă și lungă."
         },
         "button": {
           "title": "{name} · Butonul {button}",
@@ -97,7 +97,8 @@
         "nothing": "nicio acțiune",
         "find": "Nu știu care buton e: îl apăs pe telecomandă",
         "save": "Salvează telecomanda",
-        "done": "Gata"
+        "done": "Gata",
+        "visual": "Deschide editorul vizual (desenul telecomenzii)"
       }
     }
   },

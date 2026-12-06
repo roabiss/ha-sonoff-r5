@@ -31,7 +31,7 @@
         },
         "buttons": {
           "title": "Buttons of {name}",
-          "description": "Choose a button to set what it does on a short, double and long press."
+          "description": "{visual}Or choose a button here to set what it does on a short, double and long press."
         },
         "button": {
           "title": "{name} · Button {button}",
@@ -97,7 +97,8 @@
         "nothing": "no action",
         "find": "I don't know which button it is: let me press it",
         "save": "Save the remote",
-        "done": "Done"
+        "done": "Done",
+        "visual": "Open the visual editor (picture of the remote)"
       }
     }
   },

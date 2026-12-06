@@ -41,6 +41,7 @@ from .const import (
     SUBENTRY_REMOTE,
     TARGET_DOMAINS,
 )
+from .panel import panel_path
 from .protocol import ACTIONS, ButtonPress, button_count
 
 
@@ -262,10 +263,15 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         options["finish"] = labels.get(
             "label.options.save" if self._is_new else "label.options.done", "Done"
         )
+        visual = ""
+        if not self._is_new:
+            link = panel_path(self._get_reconfigure_subentry().subentry_id)
+            text = labels.get("label.options.visual", "Open the visual editor")
+            visual = f"**[{text}]({link})**\n\n"
         return self.async_show_menu(
             step_id="buttons",
             menu_options=options,
-            description_placeholders={"name": name},
+            description_placeholders={"name": name, "visual": visual},
         )
 
     async def _async_wait_for_button(self) -> ButtonPress:

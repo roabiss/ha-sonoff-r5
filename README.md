@@ -11,7 +11,7 @@ Button presses are received through the Bluetooth adapters and proxies that
 Home Assistant already has (for example ESPHome Bluetooth proxies). No code on
 the ESP, no MQTT, no eWeLink gateway.
 
-> Status: **0.3.0, test version.** Remotes, button mapping from the UI, event
+> Status: **0.4.0, test version.** Remotes, button mapping from the UI, event
 > entities and device triggers work.
 > S-MATE2 is supported by the protocol but has not been tested on real hardware.
 
@@ -39,14 +39,22 @@ folder of your Home Assistant configuration, then restart.
 
 ## Setting what the buttons do, without YAML
 
-When you add a remote, the dialog continues with the list of its buttons.
-Choose a button and set what it does on a short, double and long press:
-toggle, turn on or turn off, and what it controls (lights, switches, scenes,
-scripts…). Not sure which button is which number? Choose *I don't know which
-button it is* and press it on the remote.
+<p align="center"><img src="assets/editor.png" width="760" alt="Visual button editor"></p>
 
-To change it later: on the integration page, press the gear icon ⚙ on the row
-of the remote. Changes apply immediately.
+The integration has a visual editor: a picture of the remote where you click
+a button and choose what it does on a short, double and long press (toggle,
+turn on, turn off) and what it controls (lights, switches, scenes, scripts…).
+Press a button on the real remote and it lights up in the picture, so you can
+see which one it is. Changes are saved immediately.
+
+The editor does not appear in the sidebar. Open it from:
+
+- the integration page: **Configure**, or the gear icon ⚙ on the row of the
+  remote → *Open the visual editor*;
+- the device page of the remote: **Visit**.
+
+The same settings are also available as a plain list in the gear dialog, and
+right after adding a remote.
 
 ## For automations
 
@@ -101,7 +109,7 @@ Apăsările sunt recepționate prin adaptoarele și proxy-urile Bluetooth pe car
 Home Assistant le are deja (de exemplu proxy-uri ESPHome). Fără cod pe ESP,
 fără MQTT, fără gateway eWeLink.
 
-> Stadiu: **0.3.0, versiune de test.** Funcționează telecomenzile, maparea
+> Stadiu: **0.4.0, versiune de test.** Funcționează telecomenzile, maparea
 > butoanelor din interfață, entitățile eveniment și declanșatoarele de dispozitiv.
 > S-MATE2 este suportat de protocol, dar nu a fost testat pe un dispozitiv real.
 
@@ -123,14 +131,20 @@ fără MQTT, fără gateway eWeLink.
 
 ## Ce fac butoanele, fără YAML
 
-Când adaugi o telecomandă, dialogul continuă cu lista butoanelor ei. Alegi un
-buton și stabilești ce face la apăsare scurtă, dublă și lungă: comută,
-pornește sau oprește, și ce anume controlează (lumini, prize, scene,
-scripturi…). Nu știi ce număr are un buton? Alege *Nu știu care buton e* și
-apasă-l pe telecomandă.
+Integrarea are un editor vizual: desenul telecomenzii, pe care apeși un buton
+și alegi ce face la apăsare scurtă, dublă și lungă (comută, pornește, oprește)
+și ce controlează (lumini, prize, scene, scripturi…). Dacă apeși un buton pe
+telecomanda reală, el se aprinde în desen, ca să vezi care este. Modificările
+se salvează imediat.
 
-Ca să modifici mai târziu: în pagina integrării, apasă rotița ⚙ de pe rândul
-telecomenzii. Modificările se aplică imediat.
+Editorul nu apare în bara laterală. Îl deschizi din:
+
+- pagina integrării: **Configurează**, sau rotița ⚙ de pe rândul telecomenzii
+  → *Deschide editorul vizual*;
+- pagina dispozitivului (telecomanda): **Vizitează**.
+
+Aceleași setări există și ca listă simplă în dialogul rotiței și imediat după
+adăugarea unei telecomenzi.
 
 ## Pentru automatizări
 
