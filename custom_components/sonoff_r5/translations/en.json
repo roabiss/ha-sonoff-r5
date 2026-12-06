@@ -35,7 +35,7 @@
         },
         "button": {
           "title": "{name} · Button {button}",
-          "description": "Set an action for the presses you want to use and leave the others on “Nothing”. Choosing a scene or a script with “Turn on” activates or runs it.",
+          "description": "Set an action for the presses you want to use and leave the others on “Nothing”. Choosing a scene or a script with “Turn on” activates or runs it. “Brighter” and “Dimmer” on a long press keep going while you hold the button.",
           "sections": {
             "short": {
               "name": "Short press",
@@ -63,7 +63,8 @@
       },
       "error": {
         "no_entities": "Choose what the action controls, or set the action to “Nothing”.",
-        "scene_only_on": "A scene can only be used with “Turn on”."
+        "scene_only_on": "A scene can only be used with “Turn on”.",
+        "wrong_domain": "The action does not fit what it controls: brightness needs lights, blinds need covers."
       },
       "abort": {
         "already_configured": "This remote is already added as “{name}”.",
@@ -81,7 +82,12 @@
         "turn_on": "Turn on (or activate scene / run script)",
         "turn_off": "Turn off",
         "scene": "Turn on",
-        "script": "Turn on"
+        "script": "Turn on",
+        "brightness_up": "Brighter",
+        "brightness_down": "Dimmer",
+        "cover_open": "Blinds up",
+        "cover_close": "Blinds down",
+        "cover_stop": "Blinds stop"
       }
     },
     "press": {

@@ -30,6 +30,7 @@ from .const import (
     EVENT_PRESS,
     HOLD_REPEAT_WINDOW,
     KIND_SERVICES,
+    REPEAT_KINDS,
     SUBENTRY_REMOTE,
 )
 from .protocol import ADDRESS, ButtonPress, decrypt, parse
@@ -186,7 +187,12 @@ class R5Hub:
         # press count as new data, from whichever scanner hears it.
         self._async_clear_history()
 
-        if verdict != "PRESS":
+        if verdict == "DUPLICATE":
+            return
+        if verdict == "HOLD-REPEAT":
+            # Still holding: only actions that continue while held run again.
+            if press.device_id not in self._captures:
+                self._async_run_mappings(press, repeat=True)
             return
 
         capture = self._captures.pop(press.device_id, None)
@@ -198,18 +204,6 @@ class R5Hub:
             listener(press, service_info)
         for listener in list(self._listeners.get(press.device_id, ())):
             listener(press, service_info)
-
-        subentry = next(
-            (
-                sub
-                for sub in self._entry.subentries.values()
-                if sub.subentry_type == SUBENTRY_REMOTE
-                and sub.unique_id == press.device_id
-            ),
-            None,
-        )
-        if subentry is None:
-            return
 
         device = dr.async_get(self.hass).async_get_device(
             identifiers={(DOMAIN, press.device_id)}
@@ -224,22 +218,43 @@ class R5Hub:
                     "subtype": f"button_{press.button}",
                 },
             )
+        self._async_run_mappings(press, repeat=False)
 
+    @callback
+    def _async_run_mappings(self, press: ButtonPress, *, repeat: bool) -> None:
+        """Run what is mapped to a press of a configured remote."""
+        subentry = next(
+            (
+                sub
+                for sub in self._entry.subentries.values()
+                if sub.subentry_type == SUBENTRY_REMOTE
+                and sub.unique_id == press.device_id
+            ),
+            None,
+        )
+        if subentry is None:
+            return
         for mapping in subentry.data.get(CONF_MAPPINGS, ()):
             if (
-                mapping[CONF_BUTTON] == press.button
-                and mapping[CONF_ACTION] == press.action
+                mapping[CONF_BUTTON] != press.button
+                or mapping[CONF_ACTION] != press.action
             ):
-                self.hass.async_create_task(self._async_run_mapping(mapping))
+                continue
+            if repeat and mapping[CONF_KIND] not in REPEAT_KINDS:
+                continue
+            self.hass.async_create_task(self._async_run_mapping(mapping, repeat))
 
-    async def _async_run_mapping(self, mapping: Mapping[str, Any]) -> None:
+    async def _async_run_mapping(self, mapping: Mapping[str, Any], repeat: bool) -> None:
         """Run the action mapped to a button."""
-        domain, service = KIND_SERVICES[mapping[CONF_KIND]]
+        kind = mapping[CONF_KIND]
+        domain, service, extra = KIND_SERVICES[kind]
+        if repeat:
+            extra = REPEAT_KINDS[kind]
         try:
             await self.hass.services.async_call(
                 domain,
                 service,
-                {"entity_id": list(mapping[CONF_ENTITIES])},
+                {"entity_id": list(mapping[CONF_ENTITIES]), **extra},
                 blocking=True,
             )
         except Exception as err:  # noqa: BLE001

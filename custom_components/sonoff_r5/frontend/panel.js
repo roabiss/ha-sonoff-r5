@@ -18,6 +18,16 @@ const TEXT = {
     toggle: "Toggle",
     turn_on: "Turn on",
     turn_off: "Turn off",
+    more: "More",
+    brightness_up: "Brighter",
+    brightness_down: "Dimmer",
+    cover_open: "Blinds up",
+    cover_close: "Blinds down",
+    cover_stop: "Blinds stop",
+    holdHint: "On a long press it keeps going while you hold the button.",
+    wrongTarget: "This action cannot control some of the chosen items.",
+    searchLight: "Search lights…",
+    searchCover: "Search blinds and covers…",
     onHint: "With “Turn on”, a scene is activated and a script is run.",
     controls: "What it controls",
     search: "Search lights, switches, scenes, scripts…",
@@ -48,6 +58,16 @@ const TEXT = {
     toggle: "Comută",
     turn_on: "Pornește",
     turn_off: "Oprește",
+    more: "Mai multe",
+    brightness_up: "Mai multă lumină",
+    brightness_down: "Mai puțină lumină",
+    cover_open: "Jaluzele sus",
+    cover_close: "Jaluzele jos",
+    cover_stop: "Jaluzele stop",
+    holdHint: "La apăsare lungă continuă cât ții butonul.",
+    wrongTarget: "Acțiunea nu poate controla unele dintre cele alese.",
+    searchLight: "Caută lumini…",
+    searchCover: "Caută jaluzele…",
     onHint: "Cu „Pornește”, o scenă se activează, iar un script rulează.",
     controls: "Ce controlează",
     search: "Caută lumini, prize, scene, scripturi…",
@@ -65,6 +85,8 @@ const TEXT = {
 
 const PRESSES = ["short", "double", "hold"];
 const KINDS = ["none", "toggle", "turn_on", "turn_off"];
+const MORE_KINDS = ["brightness_up", "brightness_down", "cover_open", "cover_close", "cover_stop"];
+const BRIGHTNESS = ["brightness_up", "brightness_down"];
 
 const STYLE = `
   :host { display:block; min-height:100%; background:var(--primary-background-color,#fafafa);
@@ -117,6 +139,8 @@ const STYLE = `
   .kind { border:1px solid var(--divider-color,#ddd); background:transparent; color:inherit; border-radius:8px; padding:7px 13px;
     font:inherit; font-size:14px; cursor:pointer; }
   .kind.on { background:var(--primary-color,#03a9f4); border-color:var(--primary-color,#03a9f4); color:var(--text-primary-color,#fff); }
+  .kinds.extra { margin-top:8px; }
+  .kind.more { border-style:dashed; }
   .target { margin-top:12px; }
   .label { font-size:12px; color:var(--secondary-text-color,#727272); margin-bottom:6px; }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
@@ -157,7 +181,8 @@ class SonoffR5Panel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._remotes = null;
-    this._domains = [];
+    this._kinds = {};
+    this._more = {};
     this._remoteId = null;
     this._button = 1;
     this._draft = null;      // { short:{kind,entities}, double:…, hold:… } of the open button
@@ -194,7 +219,7 @@ class SonoffR5Panel extends HTMLElement {
     try {
       const data = await this._hass.callWS({ type: "sonoff_r5/remotes" });
       this._remotes = data.remotes;
-      this._domains = data.domains;
+      this._kinds = data.kinds;
       const wanted = new URLSearchParams(window.location.search).get("remote");
       const found = this._remotes.find((r) => r.subentry_id === wanted) || this._remotes[0];
       this._remoteId = found ? found.subentry_id : null;
@@ -227,6 +252,21 @@ class SonoffR5Panel extends HTMLElement {
     }
     this._status = null;
     this._query = {};
+    this._more = {};
+  }
+
+  _allowed(kind, entityId) {
+    const domains = this._kinds[kind] || [];
+    return domains.includes(entityId.split(".")[0]);
+  }
+
+  _setKind(press, kind) {
+    const d = this._draft[press];
+    d.kind = kind;
+    // keep only what the new action can control
+    d.entities = d.entities.filter((e) => this._allowed(kind, e));
+    this._query[press] = "";
+    this._changed();
   }
 
   _name(entityId) {
@@ -238,7 +278,7 @@ class SonoffR5Panel extends HTMLElement {
     const d = this._draft[press];
     if (d.kind === "none") return null;
     if (!d.entities.length) return this._t.needTarget;
-    if (d.kind !== "turn_on" && d.entities.some((e) => e.startsWith("scene."))) return this._t.sceneOnly;
+    if (d.entities.some((e) => !this._allowed(d.kind, e))) return this._t.wrongTarget;
     return null;
   }
 
@@ -323,7 +363,8 @@ class SonoffR5Panel extends HTMLElement {
       const lines = PRESSES.map((press) => {
         const m = this._mapping(button, press);
         if (!m) return null;
-        return el("div", { class: "line" }, el("b", {}, `${t[`${press}S`]} `), m.entities.map((e) => this._name(e)).join(", "));
+        const what = MORE_KINDS.includes(m.kind) ? `${t[m.kind]}: ` : "";
+        return el("div", { class: "line" }, el("b", {}, `${t[`${press}S`]} `), what, m.entities.map((e) => this._name(e)).join(", "));
       });
       const parts = [el("div", { class: "led" }), el("div", { class: "num" }, button), ...lines];
       keys.push(el("button", {
@@ -344,21 +385,29 @@ class SonoffR5Panel extends HTMLElement {
     const t = this._t;
     const cards = PRESSES.map((press) => {
       const d = this._draft[press];
+      const showMore = this._more[press] != null ? this._more[press] : MORE_KINDS.includes(d.kind);
       const card = el("div", { class: "card" },
         el("h3", {}, t[press]),
-        el("div", { class: "kinds" }, KINDS.map((kind) =>
-          el("button", {
+        el("div", { class: "kinds" },
+          KINDS.map((kind) => el("button", {
             class: `kind${d.kind === kind ? " on" : ""}`,
-            onclick: () => { d.kind = kind; this._changed(); },
-          }, t[kind]))));
+            onclick: () => this._setKind(press, kind),
+          }, t[kind])),
+          el("button", {
+            class: `kind more${showMore ? " open" : ""}`,
+            onclick: () => { this._more[press] = !showMore; this._render(); },
+          }, `${t.more} ${showMore ? "▴" : "▾"}`)),
+        showMore ? el("div", { class: "kinds extra" }, MORE_KINDS.map((kind) => el("button", {
+          class: `kind${d.kind === kind ? " on" : ""}`,
+          onclick: () => this._setKind(press, kind),
+        }, t[kind]))) : null);
       if (d.kind !== "none") {
         const problem = this._problem(press);
         const query = (this._query[press] || "").trim().toLowerCase();
         let results = [];
         if (query || !d.entities.length) {
           const matches = Object.values(this._hass.states).filter((s) => {
-            const domain = s.entity_id.split(".")[0];
-            if (!this._domains.includes(domain) || d.entities.includes(s.entity_id)) return false;
+            if (!this._allowed(d.kind, s.entity_id) || d.entities.includes(s.entity_id)) return false;
             const name = (s.attributes.friendly_name || "").toLowerCase();
             return name.includes(query) || s.entity_id.includes(query);
           }).sort((a, b) => this._name(a.entity_id).localeCompare(this._name(b.entity_id))).slice(0, 60);
@@ -379,11 +428,13 @@ class SonoffR5Panel extends HTMLElement {
               }, "×")))) : null,
           problem ? el("div", { class: "warn" }, problem) : null,
           el("input", {
-            class: "search", type: "search", placeholder: t.search, "data-search": press, value: this._query[press] || "",
+            class: "search", type: "search", "data-search": press,
+            placeholder: BRIGHTNESS.includes(d.kind) ? t.searchLight : d.kind.startsWith("cover_") ? t.searchCover : t.search, value: this._query[press] || "",
             oninput: (ev) => { this._query[press] = ev.target.value; this._render(); },
           }),
           el("div", { class: "results" }, results),
-          d.kind === "turn_on" ? el("div", { class: "note" }, t.onHint) : null));
+          d.kind === "turn_on" ? el("div", { class: "note" }, t.onHint) : null,
+          press === "hold" && BRIGHTNESS.includes(d.kind) ? el("div", { class: "note" }, t.holdHint) : null));
       }
       return card;
     });

@@ -35,7 +35,7 @@
         },
         "button": {
           "title": "{name} · Butonul {button}",
-          "description": "Pune o acțiune la apăsările pe care vrei să le folosești și lasă-le pe celelalte pe „Nimic”. Dacă alegi o scenă sau un script cu „Pornește”, scena se activează, iar scriptul rulează.",
+          "description": "Pune o acțiune la apăsările pe care vrei să le folosești și lasă-le pe celelalte pe „Nimic”. Dacă alegi o scenă sau un script cu „Pornește”, scena se activează, iar scriptul rulează. „Mai multă lumină” și „Mai puțină lumină” la apăsare lungă continuă cât ții butonul.",
           "sections": {
             "short": {
               "name": "Apăsare scurtă",
@@ -63,7 +63,8 @@
       },
       "error": {
         "no_entities": "Alege ce controlează acțiunea sau pune acțiunea pe „Nimic”.",
-        "scene_only_on": "O scenă poate fi folosită doar cu „Pornește”."
+        "scene_only_on": "O scenă poate fi folosită doar cu „Pornește”.",
+        "wrong_domain": "Acțiunea nu se potrivește cu ce controlează: luminozitatea cere lumini, jaluzelele cer jaluzele."
       },
       "abort": {
         "already_configured": "Telecomanda este deja adăugată cu numele „{name}”.",
@@ -81,7 +82,12 @@
         "turn_on": "Pornește (sau activează scena / rulează scriptul)",
         "turn_off": "Oprește",
         "scene": "Pornește",
-        "script": "Pornește"
+        "script": "Pornește",
+        "brightness_up": "Mai multă lumină",
+        "brightness_down": "Mai puțină lumină",
+        "cover_open": "Jaluzele sus",
+        "cover_close": "Jaluzele jos",
+        "cover_stop": "Jaluzele stop"
       }
     },
     "press": {

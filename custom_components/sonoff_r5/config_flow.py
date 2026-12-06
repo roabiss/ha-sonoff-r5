@@ -40,6 +40,7 @@ from .const import (
     PRESS_TIMEOUT,
     SUBENTRY_REMOTE,
     TARGET_DOMAINS,
+    mapping_problem,
 )
 from .panel import panel_path
 from .protocol import ACTIONS, ButtonPress, button_count
@@ -327,12 +328,9 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
                 entities = list(chosen.get(CONF_ENTITIES) or [])
                 if kind == KIND_NONE:
                     continue
-                if not entities:
-                    errors["base"] = "no_entities"
-                elif kind != KIND_TURN_ON and any(
-                    entity.startswith("scene.") for entity in entities
-                ):
-                    errors["base"] = "scene_only_on"
+                problem = mapping_problem(kind, entities)
+                if problem:
+                    errors["base"] = problem
                 new.append(
                     {
                         CONF_BUTTON: button,

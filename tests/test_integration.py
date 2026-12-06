@@ -512,7 +512,9 @@ async def test_websocket_editor(hass, hass_ws_client):
             "mappings": [],
         }
     ]
-    assert "scene" in msg["result"]["domains"]
+    assert msg["result"]["kinds"]["brightness_up"] == ["light"]
+    assert "scene" in msg["result"]["kinds"]["turn_on"]
+    assert "scene" not in msg["result"]["kinds"]["toggle"]
 
     async def set_button(button, actions):
         await client.send_json_auto_id(
@@ -582,3 +584,131 @@ async def test_websocket_needs_admin(hass, hass_ws_client, hass_admin_user):
     await client.send_json_auto_id({"type": "sonoff_r5/remotes"})
     msg = await client.receive_json()
     assert msg["error"]["code"] == "unauthorized"
+
+
+# ----- brightness and blinds --------------------------------------------------
+
+
+async def _set(hass, entry, mappings):
+    subentry = next(iter(entry.subentries.values()))
+    hass.config_entries.async_update_subentry(
+        entry, subentry, data={**subentry.data, "mappings": mappings}
+    )
+
+
+async def test_brightness_steps_and_keeps_going_while_held(hass):
+    entry = await _setup(hass)
+    await _set(
+        hass,
+        entry,
+        [
+            {"button": 1, "action": "short", "kind": "brightness_up",
+             "entities": ["light.b"]},
+            {"button": 1, "action": "hold", "kind": "brightness_down",
+             "entities": ["light.b"]},
+            {"button": 2, "action": "hold", "kind": "toggle",
+             "entities": ["light.b"]},
+        ],
+    )
+    lights = async_mock_service(hass, "light", "turn_on")
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    seen = _events(hass)
+
+    _inject(hass, PROXY_A, _packet(1, 0, 1))
+    await hass.async_block_till_done()
+    assert [call.data for call in lights] == [
+        {"entity_id": ["light.b"], "brightness_step_pct": 10}
+    ]
+
+    lights.clear()
+    clock = 500.0
+    with patch("custom_components.sonoff_r5.hub.monotonic", lambda: clock):
+        for counter in range(10, 14):  # held: four packets, 0.5 s apart
+            _inject(hass, PROXY_A, _packet(1, 2, counter))
+            _inject(hass, PROXY_B, _packet(1, 2, counter))  # second proxy
+            clock += 0.5
+        await hass.async_block_till_done()
+    assert [call.data["brightness_step_pct"] for call in lights] == [-10, -7, -7, -7]
+    # the event entity still reports one long press
+    assert seen.count(("event.r5_2_button_1", "hold")) == 1
+
+    # an ordinary action on a long press does not repeat
+    with patch("custom_components.sonoff_r5.hub.monotonic", lambda: clock):
+        for counter in range(20, 24):
+            _inject(hass, PROXY_A, _packet(2, 2, counter))
+            clock += 0.5
+        await hass.async_block_till_done()
+    assert len(toggles) == 1
+
+
+async def test_blinds(hass):
+    entry = await _setup(hass)
+    await _set(
+        hass,
+        entry,
+        [
+            {"button": 3, "action": "short", "kind": "cover_open",
+             "entities": ["cover.living"]},
+            {"button": 6, "action": "short", "kind": "cover_close",
+             "entities": ["cover.living"]},
+            {"button": 6, "action": "double", "kind": "cover_stop",
+             "entities": ["cover.living"]},
+        ],
+    )
+    opened = async_mock_service(hass, "cover", "open_cover")
+    closed = async_mock_service(hass, "cover", "close_cover")
+    stopped = async_mock_service(hass, "cover", "stop_cover")
+    _inject(hass, PROXY_A, _packet(3, 0, 1))
+    _inject(hass, PROXY_A, _packet(6, 0, 2))
+    _inject(hass, PROXY_A, _packet(6, 1, 3))
+    await hass.async_block_till_done()
+    assert len(opened) == len(closed) == len(stopped) == 1
+    assert stopped[0].data == {"entity_id": ["cover.living"]}
+
+
+async def test_action_must_fit_the_target(hass, hass_ws_client):
+    entry = await _setup(hass)
+    subentry_id = next(iter(entry.subentries))
+    client = await hass_ws_client(hass)
+
+    async def set_button(actions):
+        await client.send_json_auto_id(
+            {
+                "type": "sonoff_r5/set_button",
+                "subentry_id": subentry_id,
+                "button": 1,
+                "actions": actions,
+            }
+        )
+        return await client.receive_json()
+
+    msg = await set_button(
+        {"short": {"kind": "brightness_up", "entities": ["switch.priza"]}}
+    )
+    assert msg["error"]["code"] == "wrong_domain"
+    msg = await set_button({"short": {"kind": "cover_open", "entities": ["light.b"]}})
+    assert msg["error"]["code"] == "wrong_domain"
+    msg = await set_button(
+        {
+            "short": {"kind": "brightness_up", "entities": ["light.b"]},
+            "hold": {"kind": "cover_stop", "entities": ["cover.living"]},
+        }
+    )
+    assert msg["success"]
+
+    # the list dialog applies the same rule
+    result = await _reconfigure(hass, entry)
+    flow_id = result["flow_id"]
+    assert result["menu_options"]["button_1"] == (
+        "Button 1 — short: Brighter light.b; long: Blinds stop cover.living"
+    )
+    result = await _open(hass, flow_id, "button_2")
+    result = await hass.config_entries.subentries.async_configure(
+        flow_id,
+        {
+            "short": {"kind": "brightness_down", "entities": ["cover.living"]},
+            "double": NONE,
+            "hold": NONE,
+        },
+    )
+    assert result["errors"] == {"base": "wrong_domain"}

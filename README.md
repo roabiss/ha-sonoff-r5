@@ -18,6 +18,7 @@
 - No MQTT, no eWeLink gateway, no code on the ESP, no YAML
 - A visual editor: click a button on the picture of the remote and choose what it does
 - Short, double and long press on each of the 6 buttons: 18 actions per remote
+- Toggle, turn on, turn off, scenes and scripts, brightness up and down (continuous while you hold the button), blinds up, down and stop
 - Several proxies and several remotes at once; each press is handled once
 - Event entities and device triggers for your own automations
 - English and Romanian
@@ -133,6 +134,7 @@ fără MQTT, fără gateway eWeLink.
 - Fără MQTT, fără gateway eWeLink, fără cod pe ESP, fără YAML
 - Editor vizual: apeși un buton pe desenul telecomenzii și alegi ce face
 - Apăsare scurtă, dublă și lungă pe fiecare dintre cele 6 butoane: 18 acțiuni pe telecomandă
+- Comută, pornește, oprește, scene și scripturi, luminozitate în sus și în jos (continuu cât ții butonul), jaluzele sus, jos și stop
 - Mai multe proxy-uri și mai multe telecomenzi simultan; fiecare apăsare e tratată o singură dată
 - Entități eveniment și declanșatoare de dispozitiv pentru automatizările tale
 - Română și engleză

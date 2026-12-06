@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- New actions under “More”: brighter, dimmer, blinds up, blinds down, blinds stop
+- Brighter and dimmer on a long press keep going while the button is held
+- The editor only offers what the chosen action can control (lights for brightness, covers for blinds)
+
 ## 0.4.3
 
 - Richer description: feature list, badges, one-click buttons for HACS and for adding the integration

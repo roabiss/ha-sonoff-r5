@@ -24,10 +24,10 @@ from .const import (
     CONF_MODEL,
     DOMAIN,
     FORM_KINDS,
+    KIND_DOMAINS,
     KIND_NONE,
-    KIND_TURN_ON,
     SUBENTRY_REMOTE,
-    TARGET_DOMAINS,
+    mapping_problem,
 )
 from .protocol import ACTIONS, button_count
 
@@ -118,7 +118,7 @@ def ws_remotes(
         else []
     )
     remotes.sort(key=lambda remote: remote["name"])
-    connection.send_result(msg["id"], {"remotes": remotes, "domains": TARGET_DOMAINS})
+    connection.send_result(msg["id"], {"remotes": remotes, "kinds": KIND_DOMAINS})
 
 
 _ACTION_SCHEMA = vol.Schema(
@@ -163,15 +163,9 @@ def ws_set_button(
         if not chosen or chosen[CONF_KIND] == KIND_NONE:
             continue
         entities = list(dict.fromkeys(chosen[CONF_ENTITIES]))
-        if not entities:
-            connection.send_error(msg["id"], "no_entities", "Choose a target")
-            return
-        if chosen[CONF_KIND] != KIND_TURN_ON and any(
-            entity.startswith("scene.") for entity in entities
-        ):
-            connection.send_error(
-                msg["id"], "scene_only_on", "A scene can only be turned on"
-            )
+        problem = mapping_problem(chosen[CONF_KIND], entities)
+        if problem:
+            connection.send_error(msg["id"], problem, "Action and target do not match")
             return
         new.append(
             {
