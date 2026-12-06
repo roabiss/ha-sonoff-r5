@@ -98,7 +98,7 @@ const STYLE = `
   .key.sel { outline:2px solid #fff; outline-offset:-3px; filter:brightness(1.15); }
   .key .led { width:22%; min-width:14px; height:3px; border-radius:2px; background:#1e2026; align-self:center;
     box-shadow:0 1px 0 rgba(255,255,255,.16); flex:none; }
-  .key.top .led { order:-1; margin-bottom:6px; } .key.bottom .led { margin-top:6px; }
+  .key.top .led { order:-1; margin:4px 0 8px; } .key.bottom .led { order:99; margin:8px 0 4px; }
   .key.flash .led { background:#ffe9e5; box-shadow:0 0 10px 4px #ff5a4d, 0 0 26px 10px rgba(240,53,43,.55); }
   .key .num { font-size:18px; font-weight:600; line-height:1; opacity:.95; }
   .key .line { font-size:11px; line-height:1.25; opacity:.86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
