@@ -2,8 +2,10 @@
 
 Pure Python, no Home Assistant imports, so it can be tested on its own.
 
-The decryption algorithm comes from the Tasmota Berry driver by Flobul:
+The protocol (field positions, XOR decryption and its key table) was
+documented by the Tasmota Berry driver of Flobul:
 https://github.com/Flobul/Tasmota-eWeLinkRemote
+This is an independent implementation; see NOTICE.md for all sources.
 
 Every remote advertises from the same MAC address. The advertisement holds
 one "incomplete list of 32-bit service UUIDs" structure (AD type 0x05) with

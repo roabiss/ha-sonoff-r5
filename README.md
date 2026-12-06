@@ -1,4 +1,8 @@
+<p align="center"><img src="assets/logo.png" width="128" alt=""></p>
+
 # Sonoff R5 for Home Assistant
+
+*Unofficial integration. Not affiliated with SONOFF or eWeLink. [Română mai jos](#sonoff-r5-pentru-home-assistant).*
 
 Custom integration for the Sonoff **R5** (6 buttons) and **S-MATE2** (3 buttons)
 Bluetooth remotes, which use the *eWeLink-Remote* protocol.
@@ -69,10 +73,20 @@ On the integration page choose **Enable debug logging**, press a few buttons,
 then disable it; the downloaded log contains one line per received packet
 (`PRESS` / `DUPLICATE`, remote id, button, action, proxy, RSSI).
 
-## Credits
+## Credits, license, disclaimer
 
-The decryption algorithm comes from
-[Flobul/Tasmota-eWeLinkRemote](https://github.com/Flobul/Tasmota-eWeLinkRemote).
+- The eWeLink-Remote protocol (field layout and decryption) was documented by
+  [Flobul/Tasmota-eWeLinkRemote](https://github.com/Flobul/Tasmota-eWeLinkRemote);
+  background on the packet structure came from
+  [ESPHome Devices: Sonoff BLE](https://devices.esphome.io/devices/sonoff-ble/).
+  The decoder here is an independent implementation. Full list of sources and
+  their licenses: [NOTICE.md](NOTICE.md).
+- License: [MIT](LICENSE). Provided as is, without warranty.
+- SONOFF and eWeLink are trademarks of their owners. This project is
+  independent and unofficial.
+- The remotes' protocol has no authentication. Do not use this integration
+  for locks, alarms, garage doors or anything where a missed or forged press
+  could cause harm.
 
 ---
 
@@ -129,3 +143,19 @@ O apăsare lungă produce un singur `hold`, oricât ții butonul apăsat.
 butoane, apoi dezactiveaz-o; jurnalul descărcat conține câte o linie pentru
 fiecare pachet primit (`PRESS` / `DUPLICATE`, identificator, buton, acțiune,
 proxy, RSSI).
+
+## Surse, licență, limitări
+
+- Protocolul eWeLink-Remote (structura pachetului și decriptarea) a fost
+  documentat de
+  [Flobul/Tasmota-eWeLinkRemote](https://github.com/Flobul/Tasmota-eWeLinkRemote);
+  informații despre structura pachetului provin și de pe
+  [ESPHome Devices: Sonoff BLE](https://devices.esphome.io/devices/sonoff-ble/).
+  Decodorul de aici este o implementare independentă. Lista completă a
+  surselor și licențelor: [NOTICE.md](NOTICE.md).
+- Licență: [MIT](LICENSE). Software oferit ca atare, fără nicio garanție.
+- SONOFF și eWeLink sunt mărci ale proprietarilor lor. Proiectul este
+  independent și neoficial.
+- Protocolul telecomenzilor nu are autentificare. Nu folosi integrarea pentru
+  încuietori, alarme, uși de garaj sau orice situație în care o apăsare
+  pierdută sau falsificată poate produce pagube.
