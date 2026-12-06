@@ -17,5 +17,5 @@
   "issue_tracker": "https://github.com/roabiss/ha-sonoff-r5/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.4.2"
+  "version": "0.4.3"
 }

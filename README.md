@@ -2,7 +2,25 @@
 
 # Sonoff R5 for Home Assistant
 
+[![Release](https://img.shields.io/github/v/release/roabiss/ha-sonoff-r5?style=for-the-badge)](https://github.com/roabiss/ha-sonoff-r5/releases)
+[![License](https://img.shields.io/github/license/roabiss/ha-sonoff-r5?style=for-the-badge)](LICENSE)
+[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
+
 *Unofficial integration. Not affiliated with SONOFF or eWeLink. [Română mai jos](#sonoff-r5-pentru-home-assistant).*
+
+[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=roabiss&repository=ha-sonoff-r5&category=integration)
+[![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sonoff_r5)
+
+**What you get**
+
+- Sonoff R5 scene remotes in Home Assistant over Bluetooth, through the adapters and ESPHome proxies you already have
+- No MQTT, no eWeLink gateway, no code on the ESP, no YAML
+- A visual editor: click a button on the picture of the remote and choose what it does
+- Short, double and long press on each of the 6 buttons: 18 actions per remote
+- Several proxies and several remotes at once; each press is handled once
+- Event entities and device triggers for your own automations
+- English and Romanian
 
 Custom integration for the Sonoff **R5** (6 buttons) and **S-MATE2** (3 buttons)
 Bluetooth remotes, which use the *eWeLink-Remote* protocol.
@@ -11,21 +29,21 @@ Button presses are received through the Bluetooth adapters and proxies that
 Home Assistant already has (for example ESPHome Bluetooth proxies). No code on
 the ESP, no MQTT, no eWeLink gateway.
 
-> Status: **0.4.2, test version.** Remotes, button mapping from the UI, event
-> entities and device triggers work.
+> Status: early test version, tested on real R5 remotes with ESPHome proxies.
 > S-MATE2 is supported by the protocol but has not been tested on real hardware.
 
 ## Requirements
 
-- A recent Home Assistant with the Bluetooth integration set up.
+- Home Assistant 2026.2 or newer (developed on 2026.12), with the Bluetooth
+  integration set up.
 - At least one Bluetooth proxy in range that forwards raw advertisements
   (ESPHome proxies do).
 
 ## Installation
 
-**HACS:** HACS → menu → Custom repositories → add
-`https://github.com/roabiss/ha-sonoff-r5` as *Integration* → install
-“Sonoff R5” → restart Home Assistant.
+**HACS:** use the *Open this repository in HACS* button above, or HACS → menu
+→ Custom repositories → add `https://github.com/roabiss/ha-sonoff-r5` as
+*Integration*. Install “Sonoff R5”, then restart Home Assistant.
 
 **Manual:** copy `custom_components/sonoff_r5` into the `custom_components`
 folder of your Home Assistant configuration, then restart.
@@ -109,8 +127,17 @@ Apăsările sunt recepționate prin adaptoarele și proxy-urile Bluetooth pe car
 Home Assistant le are deja (de exemplu proxy-uri ESPHome). Fără cod pe ESP,
 fără MQTT, fără gateway eWeLink.
 
-> Stadiu: **0.4.2, versiune de test.** Funcționează telecomenzile, maparea
-> butoanelor din interfață, entitățile eveniment și declanșatoarele de dispozitiv.
+**Ce primești**
+
+- Telecomenzile de scene Sonoff R5 în Home Assistant prin Bluetooth, prin adaptoarele și proxy-urile ESPHome pe care le ai deja
+- Fără MQTT, fără gateway eWeLink, fără cod pe ESP, fără YAML
+- Editor vizual: apeși un buton pe desenul telecomenzii și alegi ce face
+- Apăsare scurtă, dublă și lungă pe fiecare dintre cele 6 butoane: 18 acțiuni pe telecomandă
+- Mai multe proxy-uri și mai multe telecomenzi simultan; fiecare apăsare e tratată o singură dată
+- Entități eveniment și declanșatoare de dispozitiv pentru automatizările tale
+- Română și engleză
+
+> Stadiu: versiune de test timpurie, testată pe telecomenzi R5 reale cu proxy-uri ESPHome.
 > S-MATE2 este suportat de protocol, dar nu a fost testat pe un dispozitiv real.
 
 ## Instalare

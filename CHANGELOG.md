@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- Richer description: feature list, badges, one-click buttons for HACS and for adding the integration
+- HACS shows the minimum Home Assistant version (2026.2)
+
 ## 0.4.2
 
 First public test release.
