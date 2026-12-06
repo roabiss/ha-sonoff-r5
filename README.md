@@ -7,8 +7,8 @@ Button presses are received through the Bluetooth adapters and proxies that
 Home Assistant already has (for example ESPHome Bluetooth proxies). No code on
 the ESP, no MQTT, no eWeLink gateway.
 
-> Status: **0.1.0, early test version.** It adds remotes and exposes button
-> presses as event entities. Mapping buttons to actions from the UI comes next.
+> Status: **0.2.0, test version.** Remotes, button mapping from the UI, event
+> entities and device triggers work.
 > S-MATE2 is supported by the protocol but has not been tested on real hardware.
 
 ## Requirements
@@ -33,10 +33,24 @@ folder of your Home Assistant configuration, then restart.
    remote. Give it a name.
 3. Repeat step 2 for each remote.
 
-Each remote becomes a device with one event entity per button
-(`event.<name>_button_1` …). Event types: `short`, `double`, `hold`.
+## Mapping buttons without YAML
 
-Example automation trigger:
+On the integration page, open the menu of a remote → **Configure buttons** →
+*Add an action to a button* → press the button on the remote the way you want
+to use it (short, double or long) → choose the action (toggle, turn on, turn
+off, scene, script) and the entities. Mappings work immediately and can be
+removed from the same dialog. While the dialog waits for a press, that press
+does not run anything.
+
+## For automations
+
+Each remote becomes a device with one event entity per button
+(`event.<name>_button_1` …, event types `short`, `double`, `hold`) and device
+triggers (“Button 4 double pressed”) in the automation editor.
+
+A long press fires `hold` once, however long the button is held.
+
+Example with the event entity:
 
 ```yaml
 triggers:
@@ -71,8 +85,8 @@ Apăsările sunt recepționate prin adaptoarele și proxy-urile Bluetooth pe car
 Home Assistant le are deja (de exemplu proxy-uri ESPHome). Fără cod pe ESP,
 fără MQTT, fără gateway eWeLink.
 
-> Stadiu: **0.1.0, versiune de test.** Adaugă telecomenzile și expune apăsările
-> ca entități de tip eveniment. Urmează maparea butoanelor din interfață.
+> Stadiu: **0.2.0, versiune de test.** Funcționează telecomenzile, maparea
+> butoanelor din interfață, entitățile eveniment și declanșatoarele de dispozitiv.
 > S-MATE2 este suportat de protocol, dar nu a fost testat pe un dispozitiv real.
 
 ## Instalare
@@ -91,8 +105,23 @@ fără MQTT, fără gateway eWeLink.
    de pe telecomandă. Dă-i un nume.
 3. Repetă pasul 2 pentru fiecare telecomandă.
 
+## Maparea butoanelor, fără YAML
+
+În pagina integrării, deschide meniul telecomenzii → **Configurează butoanele**
+→ *Adaugă o acțiune pe un buton* → apasă butonul pe telecomandă așa cum vrei
+să-l folosești (scurt, dublu sau lung) → alege acțiunea (comută, pornește,
+oprește, scenă, script) și entitățile. Mapările funcționează imediat și se pot
+șterge din același dialog. Cât dialogul așteaptă o apăsare, acea apăsare nu
+execută nimic.
+
+## Pentru automatizări
+
 Fiecare telecomandă devine un dispozitiv cu câte o entitate eveniment pe buton
-(`event.<nume>_button_1` …). Tipuri de eveniment: `short`, `double`, `hold`.
+(`event.<nume>_button_1` …, tipuri `short`, `double`, `hold`) și cu
+declanșatoare de dispozitiv („Butonul 4 apăsat dublu”) în editorul de
+automatizări.
+
+O apăsare lungă produce un singur `hold`, oricât ții butonul apăsat.
 
 ## Depanare
 

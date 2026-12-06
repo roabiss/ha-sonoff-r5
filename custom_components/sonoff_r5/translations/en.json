@@ -15,10 +15,12 @@
     "remote": {
       "entry_type": "Remote",
       "initiate_flow": {
-        "user": "Add remote"
+        "user": "Add remote",
+        "reconfigure": "Configure buttons"
       },
       "progress": {
-        "wait_press": "Press any button on the remote you want to add.\n\nWaiting up to 60 seconds…"
+        "wait_press": "Press any button on the remote you want to add.\n\nWaiting up to 60 seconds…",
+        "wait_button": "On **{name}**, press the button you want to configure, the way you want to use it: short, double or long press.\n\nWaiting up to 60 seconds…"
       },
       "step": {
         "name": {
@@ -27,13 +29,80 @@
           "data": {
             "name": "Name"
           }
+        },
+        "reconfigure": {
+          "title": "Buttons of {name}",
+          "description": "Current actions (button · press → action):\n\n{mappings}",
+          "menu_options": {
+            "add_mapping": "Add an action to a button",
+            "remove_mapping": "Remove actions",
+            "finish": "Done"
+          }
+        },
+        "kind": {
+          "title": "Button {button} · {press}",
+          "description": "What should this press do?",
+          "data": {
+            "kind": "Action"
+          }
+        },
+        "target": {
+          "title": "Button {button} · {press}",
+          "description": "Choose what the action applies to.",
+          "data": {
+            "entities": "Entities"
+          }
+        },
+        "remove_mapping": {
+          "title": "Remove actions",
+          "description": "Select the actions to remove.",
+          "data": {
+            "remove": "Actions"
+          }
         }
+      },
+      "error": {
+        "no_entities": "Choose at least one entity."
       },
       "abort": {
         "already_configured": "This remote is already added as “{name}”.",
         "no_press": "No button press was received. Check that a Bluetooth proxy is within range and try again.",
-        "not_loaded": "The integration is not loaded. Reload it and try again."
+        "not_loaded": "The integration is not loaded. Reload it and try again.",
+        "reconfigure_successful": "Saved."
       }
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "toggle": "Toggle",
+        "turn_on": "Turn on",
+        "turn_off": "Turn off",
+        "scene": "Activate a scene",
+        "script": "Run a script"
+      }
+    },
+    "press": {
+      "options": {
+        "short": "short",
+        "double": "double",
+        "hold": "long"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "short": "\"{subtype}\" pressed",
+      "double": "\"{subtype}\" double pressed",
+      "hold": "\"{subtype}\" long pressed"
+    },
+    "trigger_subtype": {
+      "button_1": "Button 1",
+      "button_2": "Button 2",
+      "button_3": "Button 3",
+      "button_4": "Button 4",
+      "button_5": "Button 5",
+      "button_6": "Button 6"
     }
   },
   "entity": {

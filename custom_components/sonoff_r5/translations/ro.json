@@ -15,10 +15,12 @@
     "remote": {
       "entry_type": "Telecomandă",
       "initiate_flow": {
-        "user": "Adaugă telecomandă"
+        "user": "Adaugă telecomandă",
+        "reconfigure": "Configurează butoanele"
       },
       "progress": {
-        "wait_press": "Apasă orice buton de pe telecomanda pe care vrei să o adaugi.\n\nAștept cel mult 60 de secunde…"
+        "wait_press": "Apasă orice buton de pe telecomanda pe care vrei să o adaugi.\n\nAștept cel mult 60 de secunde…",
+        "wait_button": "Pe **{name}**, apasă butonul pe care vrei să-l configurezi, așa cum vrei să-l folosești: scurt, dublu sau lung.\n\nAștept cel mult 60 de secunde…"
       },
       "step": {
         "name": {
@@ -27,13 +29,80 @@
           "data": {
             "name": "Nume"
           }
+        },
+        "reconfigure": {
+          "title": "Butoanele telecomenzii {name}",
+          "description": "Acțiuni actuale (buton · apăsare → acțiune):\n\n{mappings}",
+          "menu_options": {
+            "add_mapping": "Adaugă o acțiune pe un buton",
+            "remove_mapping": "Șterge acțiuni",
+            "finish": "Gata"
+          }
+        },
+        "kind": {
+          "title": "Butonul {button} · {press}",
+          "description": "Ce să facă această apăsare?",
+          "data": {
+            "kind": "Acțiune"
+          }
+        },
+        "target": {
+          "title": "Butonul {button} · {press}",
+          "description": "Alege la ce se aplică acțiunea.",
+          "data": {
+            "entities": "Entități"
+          }
+        },
+        "remove_mapping": {
+          "title": "Șterge acțiuni",
+          "description": "Selectează acțiunile de șters.",
+          "data": {
+            "remove": "Acțiuni"
+          }
         }
+      },
+      "error": {
+        "no_entities": "Alege cel puțin o entitate."
       },
       "abort": {
         "already_configured": "Telecomanda este deja adăugată cu numele „{name}”.",
         "no_press": "Nu am primit nicio apăsare. Verifică dacă un proxy Bluetooth este în raza telecomenzii și încearcă din nou.",
-        "not_loaded": "Integrarea nu este încărcată. Reîncarc-o și încearcă din nou."
+        "not_loaded": "Integrarea nu este încărcată. Reîncarc-o și încearcă din nou.",
+        "reconfigure_successful": "Salvat."
       }
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "toggle": "Comută",
+        "turn_on": "Pornește",
+        "turn_off": "Oprește",
+        "scene": "Activează o scenă",
+        "script": "Rulează un script"
+      }
+    },
+    "press": {
+      "options": {
+        "short": "scurt",
+        "double": "dublu",
+        "hold": "lung"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "short": "„{subtype}” apăsat scurt",
+      "double": "„{subtype}” apăsat dublu",
+      "hold": "„{subtype}” apăsat lung"
+    },
+    "trigger_subtype": {
+      "button_1": "Butonul 1",
+      "button_2": "Butonul 2",
+      "button_3": "Butonul 3",
+      "button_4": "Butonul 4",
+      "button_5": "Butonul 5",
+      "button_6": "Butonul 6"
     }
   },
   "entity": {

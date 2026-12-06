@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import asyncio
+from collections.abc import Callable, Mapping
 import logging
-import time
+from time import monotonic
+from typing import Any
 
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import (
@@ -13,9 +15,23 @@ from homeassistant.components.bluetooth import (
     BluetoothScanningMode,
     BluetoothServiceInfoBleak,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 
-from .const import DEDUP_WINDOW
+from .const import (
+    CONF_ACTION,
+    CONF_BUTTON,
+    CONF_ENTITIES,
+    CONF_KIND,
+    CONF_MAPPINGS,
+    DEDUP_WINDOW,
+    DOMAIN,
+    EVENT_PRESS,
+    HOLD_REPEAT_WINDOW,
+    KIND_SERVICES,
+    SUBENTRY_REMOTE,
+)
 from .protocol import ADDRESS, ButtonPress, decrypt, parse
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,12 +42,15 @@ PressListener = Callable[[ButtonPress, BluetoothServiceInfoBleak], None]
 class R5Hub:
     """One Bluetooth subscription shared by all remotes."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the hub."""
         self.hass = hass
+        self._entry = entry
         self._listeners: dict[str, list[PressListener]] = {}
         self._any_listeners: list[PressListener] = []
+        self._captures: dict[str, asyncio.Future[ButtonPress]] = {}
         self._recent: dict[bytes, float] = {}
+        self._last_hold: dict[tuple[str, int], float] = {}
         self._sources_without_raw: set[str] = set()
         self._warned_no_clear = False
         self._cancel: CALLBACK_TYPE | None = None
@@ -52,6 +71,9 @@ class R5Hub:
         if self._cancel is not None:
             self._cancel()
             self._cancel = None
+        for future in self._captures.values():
+            future.cancel()
+        self._captures.clear()
 
     @callback
     def async_listen(self, device_id: str, listener: PressListener) -> CALLBACK_TYPE:
@@ -75,6 +97,25 @@ class R5Hub:
             self._any_listeners.remove(listener)
 
         return _remove
+
+    @callback
+    def async_capture(self, device_id: str) -> asyncio.Future[ButtonPress]:
+        """Take the next press of a remote instead of acting on it.
+
+        Used while the user picks a button in the mapping dialog, so that
+        pressing it does not run the actions already mapped to it.
+        """
+        self.async_cancel_capture(device_id)
+        future: asyncio.Future[ButtonPress] = self.hass.loop.create_future()
+        self._captures[device_id] = future
+        return future
+
+    @callback
+    def async_cancel_capture(self, device_id: str) -> None:
+        """Stop capturing."""
+        future = self._captures.pop(device_id, None)
+        if future is not None and not future.done():
+            future.cancel()
 
     @callback
     def _async_on_advertisement(
@@ -101,7 +142,7 @@ class R5Hub:
             self._async_clear_history()
             return
 
-        now = time.monotonic()
+        now = monotonic()
         if len(self._recent) > 64:
             self._recent = {
                 key: seen
@@ -110,14 +151,23 @@ class R5Hub:
             }
         last_seen = self._recent.get(press.key)
         self._recent[press.key] = now
-        duplicate = last_seen is not None and now - last_seen < DEDUP_WINDOW
+
+        verdict = "PRESS"
+        if last_seen is not None and now - last_seen < DEDUP_WINDOW:
+            verdict = "DUPLICATE"
+        elif press.action == "hold":
+            hold_key = (press.device_id, press.button)
+            last_hold = self._last_hold.get(hold_key)
+            self._last_hold[hold_key] = now
+            if last_hold is not None and now - last_hold < HOLD_REPEAT_WINDOW:
+                verdict = "HOLD-REPEAT"
 
         if _LOGGER.isEnabledFor(logging.DEBUG):
             dec = decrypt(raw)
             _LOGGER.debug(
                 "%s remote=%s model=%s button=%d action=%s seq=%d source=%s "
                 "rssi=%s uuids=%d raw=%s dec=%s",
-                "DUPLICATE" if duplicate else "PRESS",
+                verdict,
                 press.device_id,
                 press.model,
                 press.button,
@@ -136,13 +186,70 @@ class R5Hub:
         # press count as new data, from whichever scanner hears it.
         self._async_clear_history()
 
-        if duplicate:
+        if verdict != "PRESS":
+            return
+
+        capture = self._captures.pop(press.device_id, None)
+        if capture is not None and not capture.done():
+            capture.set_result(press)
             return
 
         for listener in list(self._any_listeners):
             listener(press, service_info)
         for listener in list(self._listeners.get(press.device_id, ())):
             listener(press, service_info)
+
+        subentry = next(
+            (
+                sub
+                for sub in self._entry.subentries.values()
+                if sub.subentry_type == SUBENTRY_REMOTE
+                and sub.unique_id == press.device_id
+            ),
+            None,
+        )
+        if subentry is None:
+            return
+
+        device = dr.async_get(self.hass).async_get_device(
+            identifiers={(DOMAIN, press.device_id)}
+        )
+        if device is not None:
+            self.hass.bus.async_fire(
+                EVENT_PRESS,
+                {
+                    "device_id": device.id,
+                    "remote_id": press.device_id,
+                    "type": press.action,
+                    "subtype": f"button_{press.button}",
+                },
+            )
+
+        for mapping in subentry.data.get(CONF_MAPPINGS, ()):
+            if (
+                mapping[CONF_BUTTON] == press.button
+                and mapping[CONF_ACTION] == press.action
+            ):
+                self.hass.async_create_task(self._async_run_mapping(mapping))
+
+    async def _async_run_mapping(self, mapping: Mapping[str, Any]) -> None:
+        """Run the action mapped to a button."""
+        domain, service = KIND_SERVICES[mapping[CONF_KIND]]
+        try:
+            await self.hass.services.async_call(
+                domain,
+                service,
+                {"entity_id": list(mapping[CONF_ENTITIES])},
+                blocking=True,
+            )
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning(
+                "Action %s.%s on %s failed: %s",
+                domain,
+                service,
+                mapping[CONF_ENTITIES],
+                err,
+            )
 
     @callback
     def _async_clear_history(self) -> None:
