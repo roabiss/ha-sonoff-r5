@@ -18,6 +18,7 @@ from homeassistant.config_entries import ConfigSubentryData  # noqa: E402
 from homeassistant.core import callback  # noqa: E402
 from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
 from homeassistant.helpers import device_registry as dr  # noqa: E402
+from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402
 from pytest_homeassistant_custom_component.common import (  # noqa: E402
     MockConfigEntry,
@@ -712,3 +713,99 @@ async def test_action_must_fit_the_target(hass, hass_ws_client):
         },
     )
     assert result["errors"] == {"base": "wrong_domain"}
+
+
+# ----- diagnostic sensors and copying ----------------------------------------
+
+
+async def test_signal_and_last_seen_sensors(hass):
+    await _setup(hass)
+    assert hass.states.get("sensor.r5_2_signal").state == "unknown"
+    assert hass.states.get("sensor.r5_2_last_seen").state == "unknown"
+
+    _inject(hass, PROXY_B, _packet(2, 0, 1), rssi=-81)
+    await hass.async_block_till_done()
+    signal = hass.states.get("sensor.r5_2_signal")
+    assert signal.state == "-81"
+    assert signal.attributes["source"] == PROXY_B
+    assert signal.attributes["received_by"] == PROXY_B  # no scanner name known
+    assert signal.attributes["unit_of_measurement"] == "dBm"
+    assert hass.states.get("sensor.r5_2_last_seen").state not in ("unknown", "")
+
+    # same device as the buttons
+    device = dr.async_get(hass).async_get_device({(DOMAIN, "5ADFA1D7")})
+    registry = er.async_get(hass)
+    entries = er.async_entries_for_device(registry, device.id)
+    assert len(entries) == 8
+    assert registry.async_get("sensor.r5_2_signal").entity_category == "diagnostic"
+
+
+async def test_copy_buttons_between_remotes(hass, hass_ws_client):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Sonoff R5",
+        data={},
+        subentries_data=[
+            ConfigSubentryData(
+                data={
+                    "device_id": "5ADFA1D7",
+                    "model": "R5",
+                    "mappings": [
+                        {"button": 1, "action": "short", "kind": "toggle",
+                         "entities": ["light.a"]},
+                        {"button": 5, "action": "hold", "kind": "turn_off",
+                         "entities": ["light.b"]},
+                    ],
+                },
+                subentry_type="remote",
+                title="R5.2",
+                unique_id="5ADFA1D7",
+            ),
+            ConfigSubentryData(
+                data={
+                    "device_id": "5ADFAF6F",
+                    "model": "R5",
+                    "mappings": [
+                        {"button": 2, "action": "short", "kind": "toggle",
+                         "entities": ["light.old"]},
+                    ],
+                },
+                subentry_type="remote",
+                title="R5.1",
+                unique_id="5ADFAF6F",
+            ),
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    by_title = {sub.title: sub.subentry_id for sub in entry.subentries.values()}
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {
+            "type": "sonoff_r5/copy",
+            "from_subentry_id": by_title["R5.2"],
+            "to_subentry_id": by_title["R5.1"],
+        }
+    )
+    msg = await client.receive_json()
+    assert msg["success"]
+    assert [item["button"] for item in msg["result"]["mappings"]] == [1, 5]
+
+    # the copy works on the second remote, the source is untouched
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    _inject(hass, PROXY_A, _packet(1, 0, 1, remote="5ADFAF6F"))
+    _inject(hass, PROXY_A, _packet(2, 0, 2, remote="5ADFAF6F"))  # old mapping gone
+    await hass.async_block_till_done()
+    assert [call.data for call in toggles] == [{"entity_id": ["light.a"]}]
+    assert len(entry.subentries[by_title["R5.2"]].data["mappings"]) == 2
+
+    await client.send_json_auto_id(
+        {
+            "type": "sonoff_r5/copy",
+            "from_subentry_id": by_title["R5.2"],
+            "to_subentry_id": by_title["R5.2"],
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_found"

@@ -13,7 +13,7 @@ from .const import DOMAIN
 from .hub import R5Hub
 from .panel import async_remove_panel, async_setup_panel
 
-PLATFORMS: list[Platform] = [Platform.EVENT]
+PLATFORMS: list[Platform] = [Platform.EVENT, Platform.SENSOR]
 
 _LOGGER = logging.getLogger(__name__)
 

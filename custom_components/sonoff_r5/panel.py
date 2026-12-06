@@ -49,6 +49,7 @@ async def async_setup_panel(hass: HomeAssistant, version: str) -> None:
         hass.data[_DATA_READY] = True
         websocket_api.async_register_command(hass, ws_remotes)
         websocket_api.async_register_command(hass, ws_set_button)
+        websocket_api.async_register_command(hass, ws_copy)
         await hass.http.async_register_static_paths(
             [
                 StaticPathConfig(
@@ -187,5 +188,38 @@ def ws_set_button(
     )
     hass.config_entries.async_update_subentry(
         entry, subentry, data={**subentry.data, CONF_MAPPINGS: mappings}
+    )
+    connection.send_result(msg["id"], {"mappings": mappings})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "sonoff_r5/copy",
+        vol.Required("from_subentry_id"): str,
+        vol.Required("to_subentry_id"): str,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_copy(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Replace what the buttons of one remote do with those of another."""
+    entry = _entry(hass)
+    source = entry.subentries.get(msg["from_subentry_id"]) if entry else None
+    target = entry.subentries.get(msg["to_subentry_id"]) if entry else None
+    if entry is None or source is None or target is None or source is target:
+        connection.send_error(msg["id"], "not_found", "Remote not found")
+        return
+    buttons = button_count(target.data[CONF_MODEL])
+    mappings = [
+        dict(item)
+        for item in source.data.get(CONF_MAPPINGS, [])
+        if item[CONF_BUTTON] <= buttons
+    ]
+    hass.config_entries.async_update_subentry(
+        entry, target, data={**target.data, CONF_MAPPINGS: mappings}
     )
     connection.send_result(msg["id"], {"mappings": mappings})

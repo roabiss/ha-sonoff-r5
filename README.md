@@ -5,6 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/roabiss/ha-sonoff-r5?style=for-the-badge)](https://github.com/roabiss/ha-sonoff-r5/releases)
 [![License](https://img.shields.io/github/license/roabiss/ha-sonoff-r5?style=for-the-badge)](LICENSE)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
+[![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/ha-sonoff-r5/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/ha-sonoff-r5/actions/workflows/validate.yml)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
 
 *Unofficial integration. Not affiliated with SONOFF or eWeLink. [Română mai jos](#sonoff-r5-pentru-home-assistant).*
@@ -21,6 +22,7 @@
 - Toggle, turn on, turn off, scenes and scripts, brightness up and down (continuous while you hold the button), blinds up, down and stop
 - Several proxies and several remotes at once; each press is handled once
 - Event entities and device triggers for your own automations
+- Signal strength and last-seen sensors, to check that a proxy hears each remote well
 - English and Romanian
 
 Custom integration for the Sonoff **R5** (6 buttons) and **S-MATE2** (3 buttons)
@@ -137,6 +139,7 @@ fără MQTT, fără gateway eWeLink.
 - Comută, pornește, oprește, scene și scripturi, luminozitate în sus și în jos (continuu cât ții butonul), jaluzele sus, jos și stop
 - Mai multe proxy-uri și mai multe telecomenzi simultan; fiecare apăsare e tratată o singură dată
 - Entități eveniment și declanșatoare de dispozitiv pentru automatizările tale
+- Senzori de semnal și de ultimă recepție, ca să verifici că un proxy aude bine fiecare telecomandă
 - Română și engleză
 
 > Stadiu: versiune de test timpurie, testată pe telecomenzi R5 reale cu proxy-uri ESPHome.

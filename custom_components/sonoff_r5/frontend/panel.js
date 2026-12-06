@@ -40,6 +40,10 @@ const TEXT = {
     pressed: "Pressed",
     loadError: "Could not load the remotes",
     remove: "Remove",
+    copyFrom: "Copy all buttons from",
+    copy: "Copy",
+    copyConfirm: "Replace what all buttons of {to} do with those of {from}?",
+    copied: "Copied",
   },
   ro: {
     back: "Integrări",
@@ -80,6 +84,10 @@ const TEXT = {
     pressed: "Apăsat",
     loadError: "Nu am putut încărca telecomenzile",
     remove: "Șterge",
+    copyFrom: "Copiază toate butoanele de la",
+    copy: "Copiază",
+    copyConfirm: "Înlocuiesc ce fac toate butoanele de pe {to} cu cele de pe {from}?",
+    copied: "Copiat",
   },
 };
 
@@ -129,6 +137,10 @@ const STYLE = `
   .key .line b { font-weight:600; opacity:.75; }
   .hint { margin-top:14px; font-size:13px; color:var(--secondary-text-color,#727272); min-height:36px; }
   .hint strong { color:var(--primary-text-color,#212121); }
+  .copy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:13px;
+    color:var(--secondary-text-color,#727272); }
+  .copysel { font:inherit; font-size:13px; padding:6px 8px; border-radius:8px; border:1px solid var(--divider-color,#ccc);
+    background:var(--card-background-color,#fff); color:var(--primary-text-color,#212121); }
   .editor h2 { font-size:20px; font-weight:500; margin:0 0 12px; display:flex; align-items:baseline; gap:12px; }
   .status { font-size:13px; font-weight:400; color:var(--secondary-text-color,#727272); }
   .status.err { color:var(--error-color,#db4437); }
@@ -305,6 +317,26 @@ class SonoffR5Panel extends HTMLElement {
     this._render();
   }
 
+  async _copyFrom(fromId) {
+    const t = this._t;
+    const target = this._remote;
+    const source = this._remotes.find((r) => r.subentry_id === fromId);
+    if (!target || !source) return;
+    const question = t.copyConfirm.replace("{to}", target.name).replace("{from}", source.name);
+    if (!window.confirm(question)) return;
+    try {
+      const result = await this._hass.callWS({
+        type: "sonoff_r5/copy", from_subentry_id: source.subentry_id, to_subentry_id: target.subentry_id,
+      });
+      target.mappings = result.mappings;
+      this._openButton(this._button);
+      this._status = { text: t.copied };
+    } catch (err) {
+      this._status = { text: `${t.saveError}: ${(err && err.message) || err}`, error: true };
+    }
+    this._render();
+  }
+
   _onPress(data) {
     const remote = this._remote;
     if (!remote || data.remote_id !== remote.remote_id) return;
@@ -378,7 +410,19 @@ class SonoffR5Panel extends HTMLElement {
       el("div", { class: "wall" }, el("div", { class: `remote${rows === 1 ? " three" : ""}` }, keys)),
       el("div", { class: "hint" }, press
         ? [`${t.pressed}: `, el("strong", {}, `${t.button} ${press.button} · ${t[`${press.type}S`] || press.type}`)]
-        : t.pressHint));
+        : t.pressHint),
+      this._renderCopy());
+  }
+
+  _renderCopy() {
+    const t = this._t;
+    const others = this._remotes.filter((r) => r.subentry_id !== this._remoteId && r.mappings.length);
+    if (!others.length) return null;
+    const select = el("select", { class: "copysel", "aria-label": t.copyFrom },
+      others.map((r) => el("option", { value: r.subentry_id }, r.name)));
+    return el("div", { class: "copy" },
+      el("span", {}, t.copyFrom), select,
+      el("button", { class: "kind", onclick: () => this._copyFrom(select.value) }, t.copy));
   }
 
   _renderEditor() {

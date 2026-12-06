@@ -9,9 +9,9 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import R5ConfigEntry
-from .const import CONF_DEVICE_ID, CONF_MODEL, DOMAIN, SUBENTRY_REMOTE
+from .const import CONF_DEVICE_ID, CONF_MODEL, SUBENTRY_REMOTE
+from .entity import remote_device_info
 from .hub import R5Hub
-from .panel import PANEL_URL
 from .protocol import ACTIONS, ButtonPress, button_count
 
 
@@ -29,9 +29,7 @@ async def async_setup_entry(
         model: str = subentry.data[CONF_MODEL]
         async_add_entities(
             (
-                R5ButtonEvent(
-                    hub, device_id, model, subentry.title, button, subentry.subentry_id
-                )
+                R5ButtonEvent(hub, device_id, remote_device_info(subentry), button)
                 for button in range(1, button_count(model) + 1)
             ),
             config_subentry_id=subentry.subentry_id,
@@ -48,13 +46,7 @@ class R5ButtonEvent(EventEntity):
     _attr_translation_key = "button"
 
     def __init__(
-        self,
-        hub: R5Hub,
-        device_id: str,
-        model: str,
-        name: str,
-        button: int,
-        subentry_id: str,
+        self, hub: R5Hub, device_id: str, device_info: DeviceInfo, button: int
     ) -> None:
         """Initialize the entity."""
         self._hub = hub
@@ -62,14 +54,7 @@ class R5ButtonEvent(EventEntity):
         self._button = button
         self._attr_name = f"Button {button}"
         self._attr_unique_id = f"{device_id}_button_{button}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
-            name=name,
-            manufacturer="SONOFF",
-            model=model,
-            serial_number=device_id,
-            configuration_url=f"homeassistant://{PANEL_URL}?remote={subentry_id}",
-        )
+        self._attr_device_info = device_info
 
     async def async_added_to_hass(self) -> None:
         """Start listening for presses."""

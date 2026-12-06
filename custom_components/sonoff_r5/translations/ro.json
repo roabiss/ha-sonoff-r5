@@ -136,6 +136,19 @@
           }
         }
       }
+    },
+    "sensor": {
+      "signal": {
+        "name": "Semnal",
+        "state_attributes": {
+          "received_by": {
+            "name": "Recepționat de"
+          }
+        }
+      },
+      "last_seen": {
+        "name": "Ultima recepție"
+      }
     }
   }
 }

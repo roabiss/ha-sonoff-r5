@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Diagnostic sensors on each remote: signal strength (with the proxy that received the press) and last seen
+- Editor: copy all buttons from another remote
+- Automated checks on GitHub: tests, Home Assistant validation, HACS validation
+
 ## 0.5.0
 
 - New actions under “More”: brighter, dimmer, blinds up, blinds down, blinds stop
