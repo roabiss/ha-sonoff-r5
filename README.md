@@ -11,7 +11,7 @@ Button presses are received through the Bluetooth adapters and proxies that
 Home Assistant already has (for example ESPHome Bluetooth proxies). No code on
 the ESP, no MQTT, no eWeLink gateway.
 
-> Status: **0.4.1, test version.** Remotes, button mapping from the UI, event
+> Status: **0.4.2, test version.** Remotes, button mapping from the UI, event
 > entities and device triggers work.
 > S-MATE2 is supported by the protocol but has not been tested on real hardware.
 
@@ -109,7 +109,7 @@ Apăsările sunt recepționate prin adaptoarele și proxy-urile Bluetooth pe car
 Home Assistant le are deja (de exemplu proxy-uri ESPHome). Fără cod pe ESP,
 fără MQTT, fără gateway eWeLink.
 
-> Stadiu: **0.4.1, versiune de test.** Funcționează telecomenzile, maparea
+> Stadiu: **0.4.2, versiune de test.** Funcționează telecomenzile, maparea
 > butoanelor din interfață, entitățile eveniment și declanșatoarele de dispozitiv.
 > S-MATE2 este suportat de protocol, dar nu a fost testat pe un dispozitiv real.
 

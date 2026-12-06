@@ -100,8 +100,10 @@ const STYLE = `
     box-shadow:0 1px 0 rgba(255,255,255,.16); flex:none; }
   .key.top .led { order:-1; margin:4px 0 8px; } .key.bottom .led { order:99; margin:8px 0 4px; }
   .key.flash .led { background:#ffe9e5; box-shadow:0 0 10px 4px #ff5a4d, 0 0 26px 10px rgba(240,53,43,.55); }
-  .key .num { font-size:18px; font-weight:600; line-height:1; opacity:.95; }
-  .key .line { font-size:11px; line-height:1.25; opacity:.86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .key .num { font-size:18px; font-weight:600; line-height:1; opacity:.95; text-align:center; width:100%; }
+  .key.bottom .num { order:98; margin-top:3px; }
+  .key .line { font-size:11px; line-height:1.25; opacity:.86; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    text-align:center; width:100%; }
   .key .line b { font-weight:600; opacity:.75; }
   .hint { margin-top:14px; font-size:13px; color:var(--secondary-text-color,#727272); min-height:36px; }
   .hint strong { color:var(--primary-text-color,#212121); }
