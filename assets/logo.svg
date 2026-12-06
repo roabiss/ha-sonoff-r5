@@ -1,23 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Six-button remote sending a signal">
-  <!-- Original artwork for the ha-sonoff-r5 project. Not a SONOFF or Bluetooth logo. -->
-  <!-- signal arcs -->
-  <g fill="none" stroke="#22B8CF" stroke-width="13" stroke-linecap="round">
-    <path d="M176 62a34 34 0 0 1 34 34"/>
-    <path d="M176 30a66 66 0 0 1 66 66"/>
-  </g>
-  <!-- remote body -->
-  <rect x="26" y="54" width="150" height="188" rx="30" fill="#3D5A80"/>
-  <!-- divider lines between the three rows -->
-  <g stroke="#2C4563" stroke-width="5" stroke-linecap="round">
-    <path d="M46 117h110M46 179h110"/>
-  </g>
-  <!-- six buttons, one pressed -->
-  <g fill="#E8EEF3">
-    <rect x="44" y="72"  width="50" height="34" rx="11"/>
-    <rect x="108" y="72" width="50" height="34" rx="11"/>
-    <rect x="44" y="131" width="50" height="34" rx="11"/>
-    <rect x="44" y="190" width="50" height="34" rx="11"/>
-    <rect x="108" y="190" width="50" height="34" rx="11"/>
-  </g>
-  <rect x="108" y="131" width="50" height="34" rx="11" fill="#22B8CF"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Six-key wireless wall remote">
+<!-- Original artwork for the ha-sonoff-r5 project. No third-party logos. -->
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1B2B4B"/><stop offset="1" stop-color="#0B1222"/>
+  </linearGradient>
+  <radialGradient id="halo" cx="0.5" cy="0.42" r="0.6">
+    <stop offset="0" stop-color="#2DD4E8" stop-opacity="0.30"/><stop offset="1" stop-color="#2DD4E8" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="side" gradientUnits="userSpaceOnUse" x1="0" y1="116" x2="116" y2="0">
+    <stop offset="0" stop-color="#8E9BAB"/><stop offset="0.46" stop-color="#A9B4C2"/>
+    <stop offset="0.54" stop-color="#CBD3DD"/><stop offset="1" stop-color="#DDE3EA"/>
+  </linearGradient>
+  <linearGradient id="top" x1="0" y1="1" x2="1" y2="0">
+    <stop offset="0" stop-color="#E4E9EF"/><stop offset="1" stop-color="#FFFFFF"/>
+  </linearGradient>
+  <linearGradient id="key" x1="0" y1="1" x2="1" y2="0">
+    <stop offset="0" stop-color="#EEF2F6"/><stop offset="1" stop-color="#FFFFFF"/>
+  </linearGradient>
+  <linearGradient id="keyside" gradientUnits="userSpaceOnUse" x1="0" y1="116" x2="116" y2="0">
+    <stop offset="0" stop-color="#9AA6B5"/><stop offset="0.5" stop-color="#B7C1CD"/><stop offset="1" stop-color="#D2D9E1"/>
+  </linearGradient>
+  <linearGradient id="lit" x1="0" y1="1" x2="1" y2="0">
+    <stop offset="0" stop-color="#18B6D0"/><stop offset="1" stop-color="#7BF0F5"/>
+  </linearGradient>
+  <linearGradient id="litside" gradientUnits="userSpaceOnUse" x1="0" y1="116" x2="116" y2="0">
+    <stop offset="0" stop-color="#0B7F96"/><stop offset="1" stop-color="#15A7C0"/>
+  </linearGradient>
+  <filter id="blur8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+  <filter id="blur5" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter>
+  <clipPath id="clip"><rect width="256" height="256" rx="58"/></clipPath>
+</defs>
+<g clip-path="url(#clip)">
+<rect width="256" height="256" fill="url(#bg)"/>
+<rect width="256" height="256" fill="url(#halo)"/>
+<g transform="translate(0 20)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><circle cx="58.0" cy="58.0" r="92" fill="none" stroke="#2DD4E8" stroke-width="2.5" opacity="0.55"/></g></g>
+<g transform="translate(0 20)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><circle cx="58.0" cy="58.0" r="118" fill="none" stroke="#2DD4E8" stroke-width="2.5" opacity="0.3"/></g></g>
+<g transform="translate(0 20)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><circle cx="58.0" cy="58.0" r="144" fill="none" stroke="#2DD4E8" stroke-width="2.5" opacity="0.14"/></g></g>
+<g filter="url(#blur8)" opacity="0.55"><g transform="translate(0 32)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="0" y="0" width="116" height="116" rx="15" fill="#000"/></g></g></g>
+<g transform="translate(0 20)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 19)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 18)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 17)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 16)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 15)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 14)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 13)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 12)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 11)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 10)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 9)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 8)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 7)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 6)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 4)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 3)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 2)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 1)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#side)"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect width="116" height="116" rx="15" fill="url(#top)"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="1.2" y="1.2" width="113.6" height="113.6" rx="14" fill="none" stroke="#FFFFFF" stroke-width="1.4" opacity="0.9"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="7.40" y="7.40" width="49.70" height="32.53" rx="7.6" fill="#B4BECA"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="58.90" y="7.40" width="49.70" height="32.53" rx="7.6" fill="#B4BECA"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="7.40" y="41.73" width="49.70" height="32.53" rx="7.6" fill="#B4BECA"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="58.90" y="41.73" width="49.70" height="32.53" rx="7.6" fill="#B4BECA"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="7.40" y="76.07" width="49.70" height="32.53" rx="7.6" fill="#B4BECA"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="58.90" y="76.07" width="49.70" height="32.53" rx="7.6" fill="#B4BECA"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -1)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -2)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -3)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -4)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#key)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><path d="M25.25 23.67h14" stroke="#BCC6D1" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -1)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -2)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -3)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -4)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="9.00" width="46.50" height="29.33" rx="6" fill="url(#key)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><path d="M76.75 23.67h14" stroke="#BCC6D1" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -1)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -2)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -3)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -4)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#key)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><path d="M25.25 58.00h14" stroke="#BCC6D1" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#litside)"/></g></g>
+<g transform="translate(0 -1)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#litside)"/></g></g>
+<g transform="translate(0 -2)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#litside)"/></g></g>
+<g transform="translate(0 -3)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#litside)"/></g></g>
+<g transform="translate(0 -4)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#litside)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#lit)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><path d="M76.75 58.00h14" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -1)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -2)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -3)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -4)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="9.00" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#key)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><path d="M25.25 92.33h14" stroke="#BCC6D1" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>
+<g transform="translate(0 0)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -1)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -2)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -3)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -4)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#keyside)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="77.67" width="46.50" height="29.33" rx="6" fill="url(#key)"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><path d="M76.75 92.33h14" stroke="#BCC6D1" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>
+<g filter="url(#blur5)" opacity="0.75"><g transform="translate(0 -7)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><ellipse cx="83.75" cy="58.00" rx="28.83" ry="20.53" fill="#4DE8F5"/></g></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><rect x="60.50" y="43.33" width="46.50" height="29.33" rx="6" fill="url(#lit)" opacity="0.55"/></g></g>
+<g transform="translate(0 -5)"><g transform="matrix(0.866 0.5 -0.866 0.5 128 63.0)"><path d="M76.75 58.00h14" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" fill="none"/></g></g>
+</g></svg>
