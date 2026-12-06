@@ -1,4 +1,8 @@
-"""Protocol tests on packets captured from a real R5 (id 5ADFA1D7)."""
+"""Protocol tests on packets captured from a real R5.
+
+The remote ID inside the packets was replaced with a made-up one
+(A1B2C3D4); everything else is as received.
+"""
 
 import importlib.util
 import pathlib
@@ -17,9 +21,9 @@ _SPEC.loader.exec_module(protocol)
 
 # Button 4 short, button 4 short again, button 2 short.
 PACKETS = [
-    ("0201021b05ffffee1bc878f64a4790bf5adfa1d78986b337d6ae9d26706f05", 4, 0xBF),
-    ("0201021b05ffffee1bc878f64a4790be5adfa1d7a5aa9f1bfa82b1095cb3ce", 4, 0xBE),
-    ("0201021b05ffffee1bc878f64a4790bd5adfa1d70b0433b5542c1fa6f2e644", 2, 0xBD),
+    ("0201021b05ffffee1bc878f64a4790bfa1b2c3d48986b337d6ae9d26706f05", 4, 0xBF),
+    ("0201021b05ffffee1bc878f64a4790bea1b2c3d4a5aa9f1bfa82b1095cb3ce", 4, 0xBE),
+    ("0201021b05ffffee1bc878f64a4790bda1b2c3d40b0433b5542c1fa6f2e644", 2, 0xBD),
 ]
 
 
@@ -27,7 +31,7 @@ def test_real_packets():
     for hexdata, button, sequence in PACKETS:
         press = protocol.parse(bytes.fromhex(hexdata))
         assert press is not None
-        assert press.device_id == "5ADFA1D7"
+        assert press.device_id == "A1B2C3D4"
         assert press.model == "R5"
         assert press.button == button
         assert press.action == "short"
@@ -69,3 +73,17 @@ def test_rejects_garbage():
 def test_decrypt_matches_manual_decoding():
     dec = protocol.decrypt(bytes.fromhex(PACKETS[0][0]))
     assert dec.hex() == "00030000001111008039"
+
+
+def test_s_mate2_has_three_buttons():
+    """S-MATE2 (type 0x46): synthetic packets, no real device was available."""
+    raw = bytearray.fromhex(PACKETS[2][0])  # button 2, short
+    raw[13] = 0x46
+    press = protocol.parse(bytes(raw))
+    assert press.model == "S-MATE2"
+    assert press.button == 2
+    assert protocol.button_count("S-MATE2") == 3
+
+    raw = bytearray.fromhex(PACKETS[0][0])  # button 4 does not exist on it
+    raw[13] = 0x46
+    assert protocol.parse(bytes(raw)) is None

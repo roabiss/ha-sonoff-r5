@@ -20,7 +20,9 @@ project and is covered by the same license.
 | [SONOFF help: integrating R5 / S-MATE](https://help.sonoff.tech/docs/How-to-Integrate-SONOFF-R5-SMate-into-Home-Assistant) | Product background | Vendor documentation | No. |
 | [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) | Test dependency only, not distributed | MIT | No. |
 
-The test packets in `tests/` were captured from the author's own remote.
+The test packets in `tests/` were captured from the author's own remote; the
+remote ID inside them was replaced with a made-up one. S-MATE2 support is
+covered only by simulated packets.
 
 ## Trademarks and affiliation
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- Brand images: logo added next to the icon
+- Tests: the real remote ID was replaced with a made-up one; S-MATE2 is covered by simulated packets
+
 ## 0.6.1
 
 - Brightness on a long press changes in finer steps (5% per packet while the button is held)

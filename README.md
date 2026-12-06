@@ -33,7 +33,8 @@ Home Assistant already has (for example ESPHome Bluetooth proxies). No code on
 the ESP, no MQTT, no eWeLink gateway.
 
 > Status: early test version, tested on real R5 remotes with ESPHome proxies.
-> S-MATE2 is supported by the protocol but has not been tested on real hardware.
+> S-MATE2 is supported and covered by simulated tests, but has not been tried on a
+> real device.
 
 ## Requirements
 
@@ -143,7 +144,8 @@ fără MQTT, fără gateway eWeLink.
 - Română și engleză
 
 > Stadiu: versiune de test timpurie, testată pe telecomenzi R5 reale cu proxy-uri ESPHome.
-> S-MATE2 este suportat de protocol, dar nu a fost testat pe un dispozitiv real.
+> S-MATE2 este suportat și acoperit de teste simulate, dar nu a fost încercat pe un
+> dispozitiv real.
 
 ## Instalare
 

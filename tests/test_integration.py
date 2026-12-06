@@ -29,9 +29,9 @@ from custom_components.sonoff_r5 import device_trigger  # noqa: E402
 from custom_components.sonoff_r5.const import DOMAIN  # noqa: E402
 from custom_components.sonoff_r5.protocol import ADDRESS  # noqa: E402
 
-B4_FIRST = "0201021b05ffffee1bc878f64a4790bf5adfa1d78986b337d6ae9d26706f05"
-B4_SECOND = "0201021b05ffffee1bc878f64a4790be5adfa1d7a5aa9f1bfa82b1095cb3ce"
-B2 = "0201021b05ffffee1bc878f64a4790bd5adfa1d70b0433b5542c1fa6f2e644"
+B4_FIRST = "0201021b05ffffee1bc878f64a4790bfa1b2c3d48986b337d6ae9d26706f05"
+B4_SECOND = "0201021b05ffffee1bc878f64a4790bea1b2c3d4a5aa9f1bfa82b1095cb3ce"
+B2 = "0201021b05ffffee1bc878f64a4790bda1b2c3d40b0433b5542c1fa6f2e644"
 
 PROXY_A = "AA:AA:AA:AA:AA:01"
 PROXY_B = "AA:AA:AA:AA:AA:02"
@@ -79,10 +79,10 @@ async def _setup(hass, with_remote: bool = True) -> MockConfigEntry:
     subentries = (
         [
             ConfigSubentryData(
-                data={"device_id": "5ADFA1D7", "model": "R5", "mappings": []},
+                data={"device_id": "A1B2C3D4", "model": "R5", "mappings": []},
                 subentry_type="remote",
                 title="R5.2",
-                unique_id="5ADFA1D7",
+                unique_id="A1B2C3D4",
             )
         ]
         if with_remote
@@ -114,7 +114,7 @@ async def test_entities_and_presses(hass):
     await _setup(hass)
     for n in range(1, 7):
         assert hass.states.get(f"event.r5_2_button_{n}") is not None
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "5ADFA1D7")})
+    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
     assert device.name == "R5.2"
 
     seen = _events(hass)
@@ -170,7 +170,7 @@ async def test_add_remote_by_pressing(hass):
     result = await hass.config_entries.subentries.async_configure(result["flow_id"])
     assert result["type"] is FlowResultType.FORM, result
     assert result["step_id"] == "name"
-    assert result["description_placeholders"]["device_id"] == "5ADFA1D7"
+    assert result["description_placeholders"]["device_id"] == "A1B2C3D4"
 
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"name": "R5.2"}
@@ -228,12 +228,21 @@ async def test_add_remote_by_pressing(hass):
 _TABLE = (15, 57, 190, 95, 39, 5, 190, 249, 102, 181)
 
 
-def _packet(button: int, action: int, counter: int, remote: str = "5ADFA1D7") -> str:
+def _packet(
+    button: int,
+    action: int,
+    counter: int,
+    remote: str = "A1B2C3D4",
+    device_type: int = 0x47,
+) -> str:
     """Build a raw advertisement the way the remote encrypts it."""
     seed = (counter * 37 + 11) & 0xFF
     dec = [0, button - 1, action, 0, 0, 0x11, counter, 0, 0x5A, 0xA5]
     enc = bytes(d ^ t ^ seed for d, t in zip(dec, _TABLE, strict=True))
-    head = bytes.fromhex("0201021b05ffffee1bc878f64a4790") + bytes([0xFF - counter])
+    head = (
+        bytes.fromhex("0201021b05ffffee1bc878f64a")
+        + bytes([device_type, 0x90, 0xFF - counter])
+    )
     return (head + bytes.fromhex(remote) + bytes([seed]) + enc).hex()
 
 
@@ -427,7 +436,7 @@ async def test_mappings_made_with_version_0_2_still_work(hass):
 
 async def test_device_trigger(hass):
     await _setup(hass)
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "5ADFA1D7")})
+    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
     triggers = await device_trigger.async_get_triggers(hass, device.id)
     assert len(triggers) == 18
 
@@ -472,7 +481,7 @@ async def test_panel_is_registered_but_not_in_sidebar(hass):
     )
 
     subentry_id = next(iter(entry.subentries))
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "5ADFA1D7")})
+    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
     assert device.configuration_url == f"homeassistant://sonoff-r5?remote={subentry_id}"
 
     result = await _reconfigure(hass, entry)
@@ -507,7 +516,7 @@ async def test_websocket_editor(hass, hass_ws_client):
         {
             "subentry_id": subentry_id,
             "name": "R5.2",
-            "remote_id": "5ADFA1D7",
+            "remote_id": "A1B2C3D4",
             "model": "R5",
             "buttons": 6,
             "mappings": [],
@@ -733,7 +742,7 @@ async def test_signal_and_last_seen_sensors(hass):
     assert hass.states.get("sensor.r5_2_last_seen").state not in ("unknown", "")
 
     # same device as the buttons
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "5ADFA1D7")})
+    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
     registry = er.async_get(hass)
     entries = er.async_entries_for_device(registry, device.id)
     assert len(entries) == 8
@@ -748,7 +757,7 @@ async def test_copy_buttons_between_remotes(hass, hass_ws_client):
         subentries_data=[
             ConfigSubentryData(
                 data={
-                    "device_id": "5ADFA1D7",
+                    "device_id": "A1B2C3D4",
                     "model": "R5",
                     "mappings": [
                         {"button": 1, "action": "short", "kind": "toggle",
@@ -759,11 +768,11 @@ async def test_copy_buttons_between_remotes(hass, hass_ws_client):
                 },
                 subentry_type="remote",
                 title="R5.2",
-                unique_id="5ADFA1D7",
+                unique_id="A1B2C3D4",
             ),
             ConfigSubentryData(
                 data={
-                    "device_id": "5ADFAF6F",
+                    "device_id": "A1B2C3E5",
                     "model": "R5",
                     "mappings": [
                         {"button": 2, "action": "short", "kind": "toggle",
@@ -772,7 +781,7 @@ async def test_copy_buttons_between_remotes(hass, hass_ws_client):
                 },
                 subentry_type="remote",
                 title="R5.1",
-                unique_id="5ADFAF6F",
+                unique_id="A1B2C3E5",
             ),
         ],
     )
@@ -795,8 +804,8 @@ async def test_copy_buttons_between_remotes(hass, hass_ws_client):
 
     # the copy works on the second remote, the source is untouched
     toggles = async_mock_service(hass, "homeassistant", "toggle")
-    _inject(hass, PROXY_A, _packet(1, 0, 1, remote="5ADFAF6F"))
-    _inject(hass, PROXY_A, _packet(2, 0, 2, remote="5ADFAF6F"))  # old mapping gone
+    _inject(hass, PROXY_A, _packet(1, 0, 1, remote="A1B2C3E5"))
+    _inject(hass, PROXY_A, _packet(2, 0, 2, remote="A1B2C3E5"))  # old mapping gone
     await hass.async_block_till_done()
     assert [call.data for call in toggles] == [{"entity_id": ["light.a"]}]
     assert len(entry.subentries[by_title["R5.2"]].data["mappings"]) == 2
@@ -809,3 +818,58 @@ async def test_copy_buttons_between_remotes(hass, hass_ws_client):
         }
     )
     assert (await client.receive_json())["error"]["code"] == "not_found"
+
+
+# ----- S-MATE2 (simulated: no real device was available) ---------------------
+
+
+async def test_s_mate2_simulated(hass, hass_ws_client):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Sonoff R5",
+        data={},
+        subentries_data=[
+            ConfigSubentryData(
+                data={
+                    "device_id": "0A0B0C0D",
+                    "model": "S-MATE2",
+                    "mappings": [
+                        {"button": 3, "action": "double", "kind": "toggle",
+                         "entities": ["light.hol"]},
+                    ],
+                },
+                subentry_type="remote",
+                title="Mate",
+                unique_id="0A0B0C0D",
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert [hass.states.get(f"event.mate_button_{n}") is not None for n in (1, 2, 3, 4)] == [
+        True,
+        True,
+        True,
+        False,
+    ]
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    _inject(hass, PROXY_A, _packet(3, 1, 1, remote="0A0B0C0D", device_type=0x46))
+    _inject(hass, PROXY_A, _packet(5, 0, 2, remote="0A0B0C0D", device_type=0x46))
+    await hass.async_block_till_done()
+    assert [call.data for call in toggles] == [{"entity_id": ["light.hol"]}]
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "sonoff_r5/remotes"})
+    remote = (await client.receive_json())["result"]["remotes"][0]
+    assert (remote["model"], remote["buttons"]) == ("S-MATE2", 3)
+    await client.send_json_auto_id(
+        {
+            "type": "sonoff_r5/set_button",
+            "subentry_id": remote["subentry_id"],
+            "button": 4,
+            "actions": {},
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "invalid_button"
