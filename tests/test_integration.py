@@ -629,7 +629,7 @@ async def test_brightness_steps_and_keeps_going_while_held(hass):
             _inject(hass, PROXY_B, _packet(1, 2, counter))  # second proxy
             clock += 0.5
         await hass.async_block_till_done()
-    assert [call.data["brightness_step_pct"] for call in lights] == [-10, -7, -7, -7]
+    assert [call.data["brightness_step_pct"] for call in lights] == [-10, -5, -5, -5]
     # the event entity still reports one long press
     assert seen.count(("event.r5_2_button_1", "hold")) == 1
 

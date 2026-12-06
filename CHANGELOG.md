@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- Brightness on a long press changes in finer steps (5% per packet while the button is held)
+
 ## 0.6.0
 
 - Diagnostic sensors on each remote: signal strength (with the proxy that received the press) and last seen

@@ -40,7 +40,7 @@ KIND_COVER_STOP = "cover_stop"
 
 # Brightness change per press, and per packet while a button is held.
 BRIGHTNESS_STEP = 10
-BRIGHTNESS_REPEAT_STEP = 7
+BRIGHTNESS_REPEAT_STEP = 5
 
 # kind -> (service domain, service name, extra service data)
 KIND_SERVICES: dict[str, tuple[str, str, dict]] = {
