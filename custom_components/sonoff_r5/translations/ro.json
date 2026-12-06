@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sonoff R5",
+        "description": "Adaugă suport pentru telecomenzile Bluetooth Sonoff R5 și S-MATE2, recepționate prin adaptoarele și proxy-urile Bluetooth din Home Assistant.\n\nDupă acest pas, adaugă fiecare telecomandă cu **Adaugă telecomandă**."
+      }
+    },
+    "abort": {
+      "no_scanners": "Nu există niciun adaptor sau proxy Bluetooth în Home Assistant.",
+      "single_instance_allowed": "Deja configurată. Telecomenzile se adaugă din pagina integrării."
+    }
+  },
+  "config_subentries": {
+    "remote": {
+      "entry_type": "Telecomandă",
+      "initiate_flow": {
+        "user": "Adaugă telecomandă"
+      },
+      "progress": {
+        "wait_press": "Apasă orice buton de pe telecomanda pe care vrei să o adaugi.\n\nAștept cel mult 60 de secunde…"
+      },
+      "step": {
+        "name": {
+          "title": "Telecomandă găsită",
+          "description": "Am detectat un {model} cu identificatorul `{device_id}` (butonul {button}).",
+          "data": {
+            "name": "Nume"
+          }
+        }
+      },
+      "abort": {
+        "already_configured": "Telecomanda este deja adăugată cu numele „{name}”.",
+        "no_press": "Nu am primit nicio apăsare. Verifică dacă un proxy Bluetooth este în raza telecomenzii și încearcă din nou.",
+        "not_loaded": "Integrarea nu este încărcată. Reîncarc-o și încearcă din nou."
+      }
+    }
+  },
+  "entity": {
+    "event": {
+      "button": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "short": "Apăsare scurtă",
+              "double": "Apăsare dublă",
+              "hold": "Apăsare lungă"
+            }
+          }
+        }
+      }
+    }
+  }
+}

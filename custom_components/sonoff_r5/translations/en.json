@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sonoff R5",
+        "description": "Adds support for Sonoff R5 and S-MATE2 Bluetooth remotes, received through the Bluetooth adapters and proxies of Home Assistant.\n\nAfter this step, add each remote with **Add remote**."
+      }
+    },
+    "abort": {
+      "no_scanners": "No Bluetooth adapter or proxy is available in Home Assistant.",
+      "single_instance_allowed": "Already configured. Add remotes from the integration page."
+    }
+  },
+  "config_subentries": {
+    "remote": {
+      "entry_type": "Remote",
+      "initiate_flow": {
+        "user": "Add remote"
+      },
+      "progress": {
+        "wait_press": "Press any button on the remote you want to add.\n\nWaiting up to 60 seconds…"
+      },
+      "step": {
+        "name": {
+          "title": "Remote found",
+          "description": "Detected a {model} with ID `{device_id}` (button {button}).",
+          "data": {
+            "name": "Name"
+          }
+        }
+      },
+      "abort": {
+        "already_configured": "This remote is already added as “{name}”.",
+        "no_press": "No button press was received. Check that a Bluetooth proxy is within range and try again.",
+        "not_loaded": "The integration is not loaded. Reload it and try again."
+      }
+    }
+  },
+  "entity": {
+    "event": {
+      "button": {
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "short": "Short press",
+              "double": "Double press",
+              "hold": "Long press"
+            }
+          }
+        }
+      }
+    }
+  }
+}
