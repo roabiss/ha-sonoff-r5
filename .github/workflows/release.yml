@@ -1,10 +1,12 @@
 name: Release
 
-# Pushing a tag like v0.4.2 publishes a GitHub release with the tag message
-# as its notes. HACS then offers it as an update.
+# When the version in manifest.json changes on main, publish a GitHub release
+# (and its tag) for it, with the matching section of CHANGELOG.md as notes.
+# HACS then offers it as an update.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,13 +16,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Check that the tag matches the manifest version
-        run: |
-          version=$(python3 -c "import json;print(json.load(open('custom_components/sonoff_r5/manifest.json'))['version'])")
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME does not match manifest version $version"; exit 1; }
-      - name: Publish the release
+      - name: Publish the release if this version has none
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-from-tag --verify-tag
+        run: |
+          version=$(python3 -c "import json;print(json.load(open('custom_components/sonoff_r5/manifest.json'))['version'])")
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+          awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md || echo "Version $version" > notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
