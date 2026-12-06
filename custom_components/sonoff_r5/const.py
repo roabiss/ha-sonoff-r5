@@ -28,8 +28,6 @@ CONF_ENTITIES = "entities"
 KIND_TOGGLE = "toggle"
 KIND_TURN_ON = "turn_on"
 KIND_TURN_OFF = "turn_off"
-KIND_SCENE = "scene"
-KIND_SCRIPT = "script"
 
 KIND_NONE = "none"
 KIND_BRIGHTNESS_UP = "brightness_up"
@@ -47,8 +45,6 @@ KIND_SERVICES: dict[str, tuple[str, str, dict]] = {
     KIND_TOGGLE: ("homeassistant", "toggle", {}),
     KIND_TURN_ON: ("homeassistant", "turn_on", {}),
     KIND_TURN_OFF: ("homeassistant", "turn_off", {}),
-    KIND_SCENE: ("scene", "turn_on", {}),
-    KIND_SCRIPT: ("script", "turn_on", {}),
     KIND_BRIGHTNESS_UP: ("light", "turn_on", {"brightness_step_pct": BRIGHTNESS_STEP}),
     KIND_BRIGHTNESS_DOWN: (
         "light",
@@ -59,6 +55,10 @@ KIND_SERVICES: dict[str, tuple[str, str, dict]] = {
     KIND_COVER_CLOSE: ("cover", "close_cover", {}),
     KIND_COVER_STOP: ("cover", "stop_cover", {}),
 }
+
+# Kinds written by version 0.2, before "turn on" could activate a scene or run
+# a script. Stored mappings are converted once, when the entry is migrated.
+LEGACY_KINDS: dict[str, str] = {"scene": KIND_TURN_ON, "script": KIND_TURN_ON}
 
 # Kinds that keep acting while the button is held (long press only).
 REPEAT_KINDS: dict[str, dict] = {
@@ -107,17 +107,6 @@ KIND_DOMAINS: dict[str, list[str]] = {
 }
 TARGET_DOMAINS = [*SWITCHABLE_DOMAINS, "scene", "script", "cover"]
 
-
-def mapping_problem(kind: str, entities: list[str]) -> str | None:
-    """Return an error code if the action cannot be applied to the targets."""
-    if kind == KIND_NONE:
-        return None
-    if not entities:
-        return "no_entities"
-    allowed = KIND_DOMAINS[kind]
-    wrong = [entity for entity in entities if entity.split(".")[0] not in allowed]
-    if not wrong:
-        return None
-    if all(entity.startswith("scene.") for entity in wrong) and "light" in allowed:
-        return "scene_only_on"
-    return "wrong_domain"
+# The remotes' protocol has no authentication, so the editor does not offer
+# covers of these device classes for the blinds actions.
+BARRIER_COVER_CLASSES = ("garage", "gate", "door")

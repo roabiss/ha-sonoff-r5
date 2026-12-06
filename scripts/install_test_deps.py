@@ -1,9 +1,10 @@
 """Install what the Home Assistant components used by the tests need.
 
-pytest-homeassistant-custom-component brings Home Assistant itself, but not
-the requirements of the built-in components this integration depends on
-(Bluetooth, the frontend, ...). This reads them from the component manifests
-and installs them with Home Assistant's own version constraints.
+pytest-homeassistant (see requirements_test.txt) brings Home Assistant itself
+and, with its "bluetooth" extra, the Bluetooth libraries, but not the
+requirements of the other built-in components this integration depends on
+(the frontend, ...). This reads them from the component manifests and
+installs them in the versions Home Assistant pins for itself.
 """
 
 import json

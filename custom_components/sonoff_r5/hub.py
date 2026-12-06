@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 import logging
 from time import monotonic
 from typing import Any
@@ -16,8 +17,9 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     CONF_ACTION,
@@ -33,11 +35,38 @@ from .const import (
     REPEAT_KINDS,
     SUBENTRY_REMOTE,
 )
+from .mappings import rename_entity
 from .protocol import ADDRESS, ButtonPress, decrypt, parse
 
 _LOGGER = logging.getLogger(__name__)
 
 PressListener = Callable[[ButtonPress, BluetoothServiceInfoBleak], None]
+
+# Above this many remembered presses the expired ones are dropped.
+_PURGE_SIZE = 64
+
+
+@dataclass(slots=True)
+class PressMemory:
+    """Which presses were already handled.
+
+    Kept outside the hub, so a retransmission that arrives after the
+    integration was reloaded is still recognized as the same press.
+    """
+
+    recent: dict[bytes, float] = field(default_factory=dict)
+    last_hold: dict[tuple[str, int], float] = field(default_factory=dict)
+
+
+DATA_MEMORY: HassKey[PressMemory] = HassKey(f"{DOMAIN}_press_memory")
+
+
+def _purge(seen: dict[Any, float], now: float, window: float) -> None:
+    """Drop the entries that are too old to matter."""
+    if len(seen) <= _PURGE_SIZE:
+        return
+    for key in [key for key, when in seen.items() if now - when >= window]:
+        del seen[key]
 
 
 class R5Hub:
@@ -47,34 +76,47 @@ class R5Hub:
         """Initialize the hub."""
         self.hass = hass
         self._entry = entry
+        # What the entities depend on; a change of it needs a reload.
+        self.remotes = remote_names(entry)
         self._listeners: dict[str, list[PressListener]] = {}
-        self._any_listeners: list[PressListener] = []
+        self._waiters: set[asyncio.Future[ButtonPress]] = set()
         self._captures: dict[str, asyncio.Future[ButtonPress]] = {}
-        self._recent: dict[bytes, float] = {}
-        self._last_hold: dict[tuple[str, int], float] = {}
+        self._captured_holds: set[tuple[str, int]] = set()
+        self._memory = hass.data.setdefault(DATA_MEMORY, PressMemory())
         self._sources_without_raw: set[str] = set()
-        self._warned_no_clear = False
-        self._cancel: CALLBACK_TYPE | None = None
+        self._warned: set[str] = set()
+        self._cancel: list[CALLBACK_TYPE] = []
 
     @callback
     def async_start(self) -> None:
         """Subscribe to the shared address of the remotes."""
-        self._cancel = bluetooth.async_register_callback(
-            self.hass,
-            self._async_on_advertisement,
-            BluetoothCallbackMatcher(address=ADDRESS, connectable=False),
-            BluetoothScanningMode.PASSIVE,
-        )
+        # Home Assistant replays the advertisement it still remembers to a
+        # new callback. That one was sent while nobody listened (during a
+        # reload, or with the integration turned off): forget it instead of
+        # acting on a stale press.
+        self._async_clear_history()
+        self._cancel = [
+            bluetooth.async_register_callback(
+                self.hass,
+                self._async_on_advertisement,
+                BluetoothCallbackMatcher(address=ADDRESS, connectable=False),
+                BluetoothScanningMode.PASSIVE,
+            ),
+            self.hass.bus.async_listen(
+                er.EVENT_ENTITY_REGISTRY_UPDATED, self._async_on_entity_registry
+            ),
+        ]
 
     @callback
     def async_stop(self) -> None:
-        """Unsubscribe."""
-        if self._cancel is not None:
-            self._cancel()
-            self._cancel = None
-        for future in self._captures.values():
+        """Unsubscribe, and end whatever was waiting for a press."""
+        for cancel in self._cancel:
+            cancel()
+        self._cancel = []
+        for future in (*self._captures.values(), *self._waiters):
             future.cancel()
         self._captures.clear()
+        self._waiters.clear()
 
     @callback
     def async_listen(self, device_id: str, listener: PressListener) -> CALLBACK_TYPE:
@@ -89,34 +131,39 @@ class R5Hub:
         return _remove
 
     @callback
-    def async_listen_any(self, listener: PressListener) -> CALLBACK_TYPE:
-        """Listen for presses of any remote, configured or not."""
-        self._any_listeners.append(listener)
+    def async_wait_any(self) -> asyncio.Future[ButtonPress]:
+        """Return a future for the next press of any remote, configured or not.
 
-        @callback
-        def _remove() -> None:
-            self._any_listeners.remove(listener)
-
-        return _remove
+        The press is still handled as usual. The future is cancelled when
+        the hub stops; whoever waits may cancel it too.
+        """
+        future: asyncio.Future[ButtonPress] = self.hass.loop.create_future()
+        self._waiters.add(future)
+        future.add_done_callback(self._waiters.discard)
+        return future
 
     @callback
     def async_capture(self, device_id: str) -> asyncio.Future[ButtonPress]:
         """Take the next press of a remote instead of acting on it.
 
         Used while the user picks a button in the mapping dialog, so that
-        pressing it does not run the actions already mapped to it.
+        pressing it does not run the actions already mapped to it. A remote
+        has one capture at a time: a new one cancels the one before it. The
+        future is cancelled when the hub stops; whoever waits may cancel it.
         """
-        self.async_cancel_capture(device_id)
+        previous = self._captures.get(device_id)
+        if previous is not None:
+            previous.cancel()
         future: asyncio.Future[ButtonPress] = self.hass.loop.create_future()
         self._captures[device_id] = future
-        return future
 
-    @callback
-    def async_cancel_capture(self, device_id: str) -> None:
-        """Stop capturing."""
-        future = self._captures.pop(device_id, None)
-        if future is not None and not future.done():
-            future.cancel()
+        def _forget(done: asyncio.Future[ButtonPress]) -> None:
+            # Only its own entry: by now another capture may have replaced it.
+            if self._captures.get(device_id) is done:
+                del self._captures[device_id]
+
+        future.add_done_callback(_forget)
+        return future
 
     @callback
     def _async_on_advertisement(
@@ -144,23 +191,21 @@ class R5Hub:
             return
 
         now = monotonic()
-        if len(self._recent) > 64:
-            self._recent = {
-                key: seen
-                for key, seen in self._recent.items()
-                if now - seen < DEDUP_WINDOW
-            }
-        last_seen = self._recent.get(press.key)
-        self._recent[press.key] = now
+        recent = self._memory.recent
+        last_hold = self._memory.last_hold
+        _purge(recent, now, DEDUP_WINDOW)
+        _purge(last_hold, now, HOLD_REPEAT_WINDOW)
+        last_seen = recent.get(press.key)
+        recent[press.key] = now
 
+        button_key = (press.device_id, press.button)
         verdict = "PRESS"
         if last_seen is not None and now - last_seen < DEDUP_WINDOW:
             verdict = "DUPLICATE"
         elif press.action == "hold":
-            hold_key = (press.device_id, press.button)
-            last_hold = self._last_hold.get(hold_key)
-            self._last_hold[hold_key] = now
-            if last_hold is not None and now - last_hold < HOLD_REPEAT_WINDOW:
+            previous = last_hold.get(button_key)
+            last_hold[button_key] = now
+            if previous is not None and now - previous < HOLD_REPEAT_WINDOW:
                 verdict = "HOLD-REPEAT"
 
         if _LOGGER.isEnabledFor(logging.DEBUG):
@@ -190,23 +235,31 @@ class R5Hub:
         if verdict == "DUPLICATE":
             return
         if verdict == "HOLD-REPEAT":
-            # Still holding: only actions that continue while held run again.
-            if press.device_id not in self._captures:
+            # Still holding: only actions that continue while held run again,
+            # and not for a hold whose first packet went to the dialog.
+            if (
+                press.device_id not in self._captures
+                and button_key not in self._captured_holds
+            ):
                 self._async_run_mappings(press, repeat=True)
             return
 
+        self._captured_holds.discard(button_key)
         capture = self._captures.pop(press.device_id, None)
         if capture is not None and not capture.done():
+            if press.action == "hold":
+                self._captured_holds.add(button_key)
             capture.set_result(press)
             return
 
-        for listener in list(self._any_listeners):
-            listener(press, service_info)
+        for waiter in list(self._waiters):
+            if not waiter.done():
+                waiter.set_result(press)
         for listener in list(self._listeners.get(press.device_id, ())):
             listener(press, service_info)
 
-        device = dr.async_get(self.hass).async_get_device(
-            identifiers={(DOMAIN, press.device_id)}
+        device = dr.async_get(self.hass).async_get_device_by_identifier(
+            (DOMAIN, press.device_id), self._entry.entry_id
         )
         if device is not None:
             self.hass.bus.async_fire(
@@ -240,9 +293,39 @@ class R5Hub:
                 or mapping[CONF_ACTION] != press.action
             ):
                 continue
-            if repeat and mapping[CONF_KIND] not in REPEAT_KINDS:
+            kind = mapping[CONF_KIND]
+            if kind not in KIND_SERVICES:
+                self._warn_once(
+                    f"kind:{kind}",
+                    "Button %d (%s) of remote %s has the unknown action %r, "
+                    "probably saved by a newer version; it is ignored",
+                    press.button,
+                    press.action,
+                    subentry.title,
+                    kind,
+                )
                 continue
+            if repeat and kind not in REPEAT_KINDS:
+                continue
+            for entity_id in mapping[CONF_ENTITIES]:
+                if self.hass.states.get(entity_id) is None:
+                    self._warn_once(
+                        f"entity:{entity_id}",
+                        "Button %d (%s) of remote %s controls %s, which does "
+                        "not exist (any more); choose something else for it "
+                        "in the button editor",
+                        press.button,
+                        press.action,
+                        subentry.title,
+                        entity_id,
+                    )
             self.hass.async_create_task(self._async_run_mapping(mapping, repeat))
+
+    def _warn_once(self, key: str, message: str, *args: Any) -> None:
+        """Log a warning the first time something is seen."""
+        if key not in self._warned:
+            self._warned.add(key)
+            _LOGGER.warning(message, *args)
 
     async def _async_run_mapping(self, mapping: Mapping[str, Any], repeat: bool) -> None:
         """Run the action mapped to a button."""
@@ -267,20 +350,37 @@ class R5Hub:
             )
 
     @callback
+    def _async_on_entity_registry(
+        self, event: Event[er.EventEntityRegistryUpdatedData]
+    ) -> None:
+        """Follow an entity that was given another entity ID."""
+        if event.data["action"] != "update" or "old_entity_id" not in event.data:
+            return
+        old_entity_id: str = event.data["old_entity_id"]
+        for subentry in list(self._entry.subentries.values()):
+            mappings = subentry.data.get(CONF_MAPPINGS, [])
+            if not any(old_entity_id in item[CONF_ENTITIES] for item in mappings):
+                continue
+            self.hass.config_entries.async_update_subentry(
+                self._entry,
+                subentry,
+                data={
+                    **subentry.data,
+                    CONF_MAPPINGS: rename_entity(
+                        mappings, old_entity_id, event.data["entity_id"]
+                    ),
+                },
+            )
+
+    @callback
     def _async_clear_history(self) -> None:
         """Forget the cached advertisement of the shared address."""
-        clear = getattr(bluetooth, "async_clear_advertisement_history", None)
-        if clear is None:
-            if not self._warned_no_clear:
-                self._warned_no_clear = True
-                _LOGGER.warning(
-                    "This Home Assistant version cannot clear the Bluetooth "
-                    "advertisement history; with several proxies or several "
-                    "remotes some presses may be missed. Please update Home "
-                    "Assistant"
-                )
-            return
         try:
-            clear(self.hass, ADDRESS)
+            bluetooth.async_clear_advertisement_history(self.hass, ADDRESS)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Could not clear advertisement history", exc_info=True)
+
+
+def remote_names(entry: ConfigEntry) -> dict[str, str]:
+    """Return the remotes of the entry and their names, by subentry ID."""
+    return {sub.subentry_id: sub.title for sub in entry.subentries.values()}

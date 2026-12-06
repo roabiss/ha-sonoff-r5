@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 
 from .const import (
-    CONF_ACTION,
+    BARRIER_COVER_CLASSES,
     CONF_BUTTON,
     CONF_DEVICE_ID,
     CONF_ENTITIES,
@@ -25,13 +24,10 @@ from .const import (
     DOMAIN,
     FORM_KINDS,
     KIND_DOMAINS,
-    KIND_NONE,
     SUBENTRY_REMOTE,
-    mapping_problem,
 )
+from .mappings import build_button
 from .protocol import ACTIONS, button_count
-
-_LOGGER = logging.getLogger(__name__)
 
 PANEL_URL = "sonoff-r5"
 STATIC_URL = "/sonoff_r5_static"
@@ -57,7 +53,7 @@ async def async_setup_panel(hass: HomeAssistant, version: str) -> None:
                 )
             ]
         )
-    if PANEL_URL in hass.data.get(frontend.DATA_PANELS, {}):
+    if frontend.async_panel_exists(hass, PANEL_URL):
         return
     # No sidebar title: the page is reached from the integration and device
     # pages only.
@@ -76,8 +72,7 @@ async def async_setup_panel(hass: HomeAssistant, version: str) -> None:
 @callback
 def async_remove_panel(hass: HomeAssistant) -> None:
     """Remove the panel."""
-    if PANEL_URL in hass.data.get(frontend.DATA_PANELS, {}):
-        frontend.async_remove_panel(hass, PANEL_URL)
+    frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
 
 
 def _entry(hass: HomeAssistant) -> ConfigEntry | None:
@@ -119,7 +114,22 @@ def ws_remotes(
         else []
     )
     remotes.sort(key=lambda remote: remote["name"])
-    connection.send_result(msg["id"], {"remotes": remotes, "kinds": KIND_DOMAINS})
+    connection.send_result(
+        msg["id"],
+        {
+            "loaded": entry is not None,
+            "remotes": remotes,
+            "kinds": KIND_DOMAINS,
+            "barrier_cover_classes": BARRIER_COVER_CLASSES,
+        },
+    )
+
+
+def _button_number(value: Any) -> int:
+    """Validate a button number; True and 2.0 are not button numbers."""
+    if type(value) is not int or not 1 <= value <= 6:
+        raise vol.Invalid("expected a button number from 1 to 6")
+    return value
 
 
 _ACTION_SCHEMA = vol.Schema(
@@ -134,7 +144,7 @@ _ACTION_SCHEMA = vol.Schema(
     {
         vol.Required("type"): "sonoff_r5/set_button",
         vol.Required("subentry_id"): str,
-        vol.Required("button"): vol.All(int, vol.Range(min=1, max=6)),
+        vol.Required("button"): _button_number,
         vol.Required("actions"): vol.Schema(
             {vol.Optional(action): _ACTION_SCHEMA for action in ACTIONS}
         ),
@@ -158,34 +168,12 @@ def ws_set_button(
         connection.send_error(msg["id"], "invalid_button", "No such button")
         return
 
-    new: list[dict[str, Any]] = []
-    for action in ACTIONS:
-        chosen = msg["actions"].get(action)
-        if not chosen or chosen[CONF_KIND] == KIND_NONE:
-            continue
-        entities = list(dict.fromkeys(chosen[CONF_ENTITIES]))
-        problem = mapping_problem(chosen[CONF_KIND], entities)
-        if problem:
-            connection.send_error(msg["id"], problem, "Action and target do not match")
-            return
-        new.append(
-            {
-                CONF_BUTTON: button,
-                CONF_ACTION: action,
-                CONF_KIND: chosen[CONF_KIND],
-                CONF_ENTITIES: entities,
-            }
-        )
-
-    kept = [
-        dict(item)
-        for item in subentry.data.get(CONF_MAPPINGS, [])
-        if item[CONF_BUTTON] != button
-    ]
-    mappings = sorted(
-        [*kept, *new],
-        key=lambda item: (item[CONF_BUTTON], ACTIONS.index(item[CONF_ACTION])),
+    mappings, _, problem = build_button(
+        hass, subentry.data.get(CONF_MAPPINGS, []), button, msg["actions"]
     )
+    if problem:
+        connection.send_error(msg["id"], problem, "Action and target do not match")
+        return
     hass.config_entries.async_update_subentry(
         entry, subentry, data={**subentry.data, CONF_MAPPINGS: mappings}
     )

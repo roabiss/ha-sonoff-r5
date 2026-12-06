@@ -7,8 +7,7 @@
       }
     },
     "abort": {
-      "no_scanners": "Nu există niciun adaptor sau proxy Bluetooth în Home Assistant.",
-      "single_instance_allowed": "Deja configurată. Telecomenzile se adaugă din pagina integrării."
+      "no_scanners": "Nu există niciun adaptor sau proxy Bluetooth în Home Assistant."
     }
   },
   "config_subentries": {
@@ -31,7 +30,7 @@
         },
         "buttons": {
           "title": "Butoanele telecomenzii {name}",
-          "description": "{visual}Sau alege aici un buton ca să stabilești ce face la apăsare scurtă, dublă și lungă."
+          "description": "{visual}Alege un buton ca să stabilești ce face la apăsare scurtă, dublă și lungă."
         },
         "button": {
           "title": "{name} · Butonul {button}",
@@ -64,13 +63,16 @@
       "error": {
         "no_entities": "Alege ce controlează acțiunea sau pune acțiunea pe „Nimic”.",
         "scene_only_on": "O scenă poate fi folosită doar cu „Pornește”.",
-        "wrong_domain": "Acțiunea nu se potrivește cu ce controlează: luminozitatea cere lumini, jaluzelele cer jaluzele."
+        "wrong_domain": "Acțiunea nu se potrivește cu ce controlează: luminozitatea cere lumini, jaluzelele cer jaluzele.",
+        "barrier_cover": "Ușile de garaj, porțile și ușile nu pot fi alese: telecomenzile nu au protecție împotriva apăsărilor falsificate."
       },
       "abort": {
         "already_configured": "Telecomanda este deja adăugată cu numele „{name}”.",
+        "interrupted": "Integrarea a fost reîncărcată în timpul așteptării. Încearcă din nou.",
         "no_press": "Nu am primit nicio apăsare. Verifică dacă un proxy Bluetooth este în raza telecomenzii și încearcă din nou.",
         "not_loaded": "Integrarea nu este încărcată. Reîncarc-o și încearcă din nou.",
-        "reconfigure_successful": "Salvat."
+        "reconfigure_successful": "Salvat.",
+        "remote_removed": "Telecomanda a fost ștearsă între timp."
       }
     }
   },
@@ -81,8 +83,6 @@
         "toggle": "Comută",
         "turn_on": "Pornește (sau activează scena / rulează scriptul)",
         "turn_off": "Oprește",
-        "scene": "Pornește",
-        "script": "Pornește",
         "brightness_up": "Mai multă lumină",
         "brightness_down": "Mai puțină lumină",
         "cover_open": "Jaluzele sus",
@@ -104,7 +104,9 @@
         "find": "Nu știu care buton e: îl apăs pe telecomandă",
         "save": "Salvează telecomanda",
         "done": "Gata",
-        "visual": "Deschide editorul vizual (desenul telecomenzii)"
+        "visual": "Deschide editorul vizual (desenul telecomenzii)",
+        "turn_on": "Pornește",
+        "missing": "lipsește"
       }
     }
   },

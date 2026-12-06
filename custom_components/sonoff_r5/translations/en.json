@@ -7,8 +7,7 @@
       }
     },
     "abort": {
-      "no_scanners": "No Bluetooth adapter or proxy is available in Home Assistant.",
-      "single_instance_allowed": "Already configured. Add remotes from the integration page."
+      "no_scanners": "No Bluetooth adapter or proxy is available in Home Assistant."
     }
   },
   "config_subentries": {
@@ -31,7 +30,7 @@
         },
         "buttons": {
           "title": "Buttons of {name}",
-          "description": "{visual}Or choose a button here to set what it does on a short, double and long press."
+          "description": "{visual}Choose a button to set what it does on a short, double and long press."
         },
         "button": {
           "title": "{name} · Button {button}",
@@ -64,13 +63,16 @@
       "error": {
         "no_entities": "Choose what the action controls, or set the action to “Nothing”.",
         "scene_only_on": "A scene can only be used with “Turn on”.",
-        "wrong_domain": "The action does not fit what it controls: brightness needs lights, blinds need covers."
+        "wrong_domain": "The action does not fit what it controls: brightness needs lights, blinds need covers.",
+        "barrier_cover": "Garage doors, gates and doors cannot be chosen: the remotes have no protection against forged presses."
       },
       "abort": {
         "already_configured": "This remote is already added as “{name}”.",
+        "interrupted": "The integration was reloaded while waiting. Please try again.",
         "no_press": "No button press was received. Check that a Bluetooth proxy is within range and try again.",
         "not_loaded": "The integration is not loaded. Reload it and try again.",
-        "reconfigure_successful": "Saved."
+        "reconfigure_successful": "Saved.",
+        "remote_removed": "This remote was removed in the meantime."
       }
     }
   },
@@ -81,8 +83,6 @@
         "toggle": "Toggle",
         "turn_on": "Turn on (or activate scene / run script)",
         "turn_off": "Turn off",
-        "scene": "Turn on",
-        "script": "Turn on",
         "brightness_up": "Brighter",
         "brightness_down": "Dimmer",
         "cover_open": "Blinds up",
@@ -104,7 +104,9 @@
         "find": "I don't know which button it is: let me press it",
         "save": "Save the remote",
         "done": "Done",
-        "visual": "Open the visual editor (picture of the remote)"
+        "visual": "Open the visual editor (picture of the remote)",
+        "turn_on": "Turn on",
+        "missing": "missing"
       }
     }
   },
