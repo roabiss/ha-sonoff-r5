@@ -1,5 +1,7 @@
 name: Validate
 
+# Runs the checks; on main, a release is published only after all of them
+# passed (see the last job).
 on:
   push:
     branches: [main]
@@ -16,22 +18,39 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Install
+        # requirements_test.txt pins Home Assistant and its test helpers.
         run: |
           pip install -r requirements_test.txt
           python scripts/install_test_deps.py
       - name: Run the tests
         run: pytest -q
 
+  frontend:
+    name: Editor tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Install
+        run: npm ci
+      - name: Run the tests
+        run: npm test
+
   hassfest:
     name: Home Assistant validation (hassfest)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
@@ -41,4 +60,31 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          ignore: brands
+
+  # When the version in manifest.json changes on main, publish a GitHub
+  # release (and its tag) for it, with the matching section of CHANGELOG.md
+  # as notes. HACS then offers it as an update.
+  release:
+    name: Release
+    needs: [tests, frontend, hassfest, hacs]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Publish the release if this version has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c "import json;print(json.load(open('custom_components/sonoff_r5/manifest.json'))['version'])")
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+            exit 0
+          fi
+          awk -v v="## $version" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md || echo "Version $version" > notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md

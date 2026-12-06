@@ -18,7 +18,8 @@ project and is covered by the same license.
 | [Home Assistant](https://github.com/home-assistant/core) and its [developer documentation](https://developers.home-assistant.io/docs/core/bluetooth/api) | Public APIs the integration calls (Bluetooth, config entries, event entities, device triggers) | Apache-2.0 | No. The integration only uses the public APIs. |
 | [habluetooth](https://github.com/Bluetooth-Devices/habluetooth) | Read to understand how advertisements are merged and deduplicated | Apache-2.0 | No. |
 | [SONOFF help: integrating R5 / S-MATE](https://help.sonoff.tech/docs/How-to-Integrate-SONOFF-R5-SMate-into-Home-Assistant) | Product background | Vendor documentation | No. |
-| [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component) | Test dependency only, not distributed | MIT | No. |
+| [pytest-homeassistant](https://pypi.org/project/pytest-homeassistant/) | Test dependency only, not distributed | Apache-2.0 | No. |
+| [jsdom](https://github.com/jsdom/jsdom) | Test dependency of the editor tests only, not distributed | MIT | No. |
 
 The test packets in `tests/` were captured from the author's own remote; the
 remote ID inside them was replaced with a made-up one. S-MATE2 support is
