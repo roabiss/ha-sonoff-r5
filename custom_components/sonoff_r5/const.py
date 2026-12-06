@@ -62,3 +62,9 @@ KIND_DOMAINS: dict[str, list[str]] = {
 
 # Fired on the event bus for every press; used by the device triggers.
 EVENT_PRESS = "sonoff_r5_press"
+
+KIND_NONE = "none"
+# Offered in the button form. Turning on a scene activates it and turning on
+# a script runs it, so three actions cover every case.
+FORM_KINDS = [KIND_NONE, KIND_TOGGLE, KIND_TURN_ON, KIND_TURN_OFF]
+TARGET_DOMAINS = [*SWITCHABLE_DOMAINS, "scene", "script"]

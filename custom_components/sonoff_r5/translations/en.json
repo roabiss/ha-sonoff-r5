@@ -15,54 +15,55 @@
     "remote": {
       "entry_type": "Remote",
       "initiate_flow": {
-        "user": "Add remote",
-        "reconfigure": "Configure buttons"
+        "user": "Add remote"
       },
       "progress": {
         "wait_press": "Press any button on the remote you want to add.\n\nWaiting up to 60 seconds…",
-        "wait_button": "On **{name}**, press the button you want to configure, the way you want to use it: short, double or long press.\n\nWaiting up to 60 seconds…"
+        "wait_button": "On **{name}**, press the button you want to configure.\n\nWaiting up to 60 seconds…"
       },
       "step": {
         "name": {
           "title": "Remote found",
-          "description": "Detected a {model} with ID `{device_id}` (button {button}).",
+          "description": "Detected a {model} with ID `{device_id}` (button {button}). Next you can set what each button does.",
           "data": {
             "name": "Name"
           }
         },
-        "reconfigure": {
+        "buttons": {
           "title": "Buttons of {name}",
-          "description": "Current actions (button · press → action):\n\n{mappings}",
-          "menu_options": {
-            "add_mapping": "Add an action to a button",
-            "remove_mapping": "Remove actions",
-            "finish": "Done"
-          }
+          "description": "Choose a button to set what it does on a short, double and long press."
         },
-        "kind": {
-          "title": "Button {button} · {press}",
-          "description": "What should this press do?",
-          "data": {
-            "kind": "Action"
-          }
-        },
-        "target": {
-          "title": "Button {button} · {press}",
-          "description": "Choose what the action applies to.",
-          "data": {
-            "entities": "Entities"
-          }
-        },
-        "remove_mapping": {
-          "title": "Remove actions",
-          "description": "Select the actions to remove.",
-          "data": {
-            "remove": "Actions"
+        "button": {
+          "title": "{name} · Button {button}",
+          "description": "Set an action for the presses you want to use and leave the others on “Nothing”. Choosing a scene or a script with “Turn on” activates or runs it.",
+          "sections": {
+            "short": {
+              "name": "Short press",
+              "data": {
+                "kind": "Action",
+                "entities": "What it controls"
+              }
+            },
+            "double": {
+              "name": "Double press",
+              "data": {
+                "kind": "Action",
+                "entities": "What it controls"
+              }
+            },
+            "hold": {
+              "name": "Long press",
+              "data": {
+                "kind": "Action",
+                "entities": "What it controls"
+              }
+            }
           }
         }
       },
       "error": {
-        "no_entities": "Choose at least one entity."
+        "no_entities": "Choose what the action controls, or set the action to “Nothing”.",
+        "scene_only_on": "A scene can only be used with “Turn on”."
       },
       "abort": {
         "already_configured": "This remote is already added as “{name}”.",
@@ -75,11 +76,12 @@
   "selector": {
     "kind": {
       "options": {
+        "none": "Nothing",
         "toggle": "Toggle",
-        "turn_on": "Turn on",
+        "turn_on": "Turn on (or activate scene / run script)",
         "turn_off": "Turn off",
-        "scene": "Activate a scene",
-        "script": "Run a script"
+        "scene": "Turn on",
+        "script": "Turn on"
       }
     },
     "press": {
@@ -87,6 +89,15 @@
         "short": "short",
         "double": "double",
         "hold": "long"
+      }
+    },
+    "label": {
+      "options": {
+        "button": "Button",
+        "nothing": "no action",
+        "find": "I don't know which button it is: let me press it",
+        "save": "Save the remote",
+        "done": "Done"
       }
     }
   },

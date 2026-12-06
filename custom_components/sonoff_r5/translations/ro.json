@@ -15,54 +15,55 @@
     "remote": {
       "entry_type": "Telecomandă",
       "initiate_flow": {
-        "user": "Adaugă telecomandă",
-        "reconfigure": "Configurează butoanele"
+        "user": "Adaugă telecomandă"
       },
       "progress": {
         "wait_press": "Apasă orice buton de pe telecomanda pe care vrei să o adaugi.\n\nAștept cel mult 60 de secunde…",
-        "wait_button": "Pe **{name}**, apasă butonul pe care vrei să-l configurezi, așa cum vrei să-l folosești: scurt, dublu sau lung.\n\nAștept cel mult 60 de secunde…"
+        "wait_button": "Pe **{name}**, apasă butonul pe care vrei să-l configurezi.\n\nAștept cel mult 60 de secunde…"
       },
       "step": {
         "name": {
           "title": "Telecomandă găsită",
-          "description": "Am detectat un {model} cu identificatorul `{device_id}` (butonul {button}).",
+          "description": "Am detectat un {model} cu identificatorul `{device_id}` (butonul {button}). În pasul următor poți stabili ce face fiecare buton.",
           "data": {
             "name": "Nume"
           }
         },
-        "reconfigure": {
+        "buttons": {
           "title": "Butoanele telecomenzii {name}",
-          "description": "Acțiuni actuale (buton · apăsare → acțiune):\n\n{mappings}",
-          "menu_options": {
-            "add_mapping": "Adaugă o acțiune pe un buton",
-            "remove_mapping": "Șterge acțiuni",
-            "finish": "Gata"
-          }
+          "description": "Alege un buton ca să stabilești ce face la apăsare scurtă, dublă și lungă."
         },
-        "kind": {
-          "title": "Butonul {button} · {press}",
-          "description": "Ce să facă această apăsare?",
-          "data": {
-            "kind": "Acțiune"
-          }
-        },
-        "target": {
-          "title": "Butonul {button} · {press}",
-          "description": "Alege la ce se aplică acțiunea.",
-          "data": {
-            "entities": "Entități"
-          }
-        },
-        "remove_mapping": {
-          "title": "Șterge acțiuni",
-          "description": "Selectează acțiunile de șters.",
-          "data": {
-            "remove": "Acțiuni"
+        "button": {
+          "title": "{name} · Butonul {button}",
+          "description": "Pune o acțiune la apăsările pe care vrei să le folosești și lasă-le pe celelalte pe „Nimic”. Dacă alegi o scenă sau un script cu „Pornește”, scena se activează, iar scriptul rulează.",
+          "sections": {
+            "short": {
+              "name": "Apăsare scurtă",
+              "data": {
+                "kind": "Acțiune",
+                "entities": "Ce controlează"
+              }
+            },
+            "double": {
+              "name": "Apăsare dublă",
+              "data": {
+                "kind": "Acțiune",
+                "entities": "Ce controlează"
+              }
+            },
+            "hold": {
+              "name": "Apăsare lungă",
+              "data": {
+                "kind": "Acțiune",
+                "entities": "Ce controlează"
+              }
+            }
           }
         }
       },
       "error": {
-        "no_entities": "Alege cel puțin o entitate."
+        "no_entities": "Alege ce controlează acțiunea sau pune acțiunea pe „Nimic”.",
+        "scene_only_on": "O scenă poate fi folosită doar cu „Pornește”."
       },
       "abort": {
         "already_configured": "Telecomanda este deja adăugată cu numele „{name}”.",
@@ -75,11 +76,12 @@
   "selector": {
     "kind": {
       "options": {
+        "none": "Nimic",
         "toggle": "Comută",
-        "turn_on": "Pornește",
+        "turn_on": "Pornește (sau activează scena / rulează scriptul)",
         "turn_off": "Oprește",
-        "scene": "Activează o scenă",
-        "script": "Rulează un script"
+        "scene": "Pornește",
+        "script": "Pornește"
       }
     },
     "press": {
@@ -87,6 +89,15 @@
         "short": "scurt",
         "double": "dublu",
         "hold": "lung"
+      }
+    },
+    "label": {
+      "options": {
+        "button": "Butonul",
+        "nothing": "nicio acțiune",
+        "find": "Nu știu care buton e: îl apăs pe telecomandă",
+        "save": "Salvează telecomanda",
+        "done": "Gata"
       }
     }
   },

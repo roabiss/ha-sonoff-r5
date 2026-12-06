@@ -11,7 +11,7 @@ Button presses are received through the Bluetooth adapters and proxies that
 Home Assistant already has (for example ESPHome Bluetooth proxies). No code on
 the ESP, no MQTT, no eWeLink gateway.
 
-> Status: **0.2.0, test version.** Remotes, button mapping from the UI, event
+> Status: **0.3.0, test version.** Remotes, button mapping from the UI, event
 > entities and device triggers work.
 > S-MATE2 is supported by the protocol but has not been tested on real hardware.
 
@@ -37,14 +37,16 @@ folder of your Home Assistant configuration, then restart.
    remote. Give it a name.
 3. Repeat step 2 for each remote.
 
-## Mapping buttons without YAML
+## Setting what the buttons do, without YAML
 
-On the integration page, press the gear icon ⚙ on the row of the remote →
-*Add an action to a button* → press the button on the remote the way you want
-to use it (short, double or long) → choose the action (toggle, turn on, turn
-off, scene, script) and the entities. Mappings work immediately and can be
-removed from the same dialog. While the dialog waits for a press, that press
-does not run anything.
+When you add a remote, the dialog continues with the list of its buttons.
+Choose a button and set what it does on a short, double and long press:
+toggle, turn on or turn off, and what it controls (lights, switches, scenes,
+scripts…). Not sure which button is which number? Choose *I don't know which
+button it is* and press it on the remote.
+
+To change it later: on the integration page, press the gear icon ⚙ on the row
+of the remote. Changes apply immediately.
 
 ## For automations
 
@@ -99,7 +101,7 @@ Apăsările sunt recepționate prin adaptoarele și proxy-urile Bluetooth pe car
 Home Assistant le are deja (de exemplu proxy-uri ESPHome). Fără cod pe ESP,
 fără MQTT, fără gateway eWeLink.
 
-> Stadiu: **0.2.0, versiune de test.** Funcționează telecomenzile, maparea
+> Stadiu: **0.3.0, versiune de test.** Funcționează telecomenzile, maparea
 > butoanelor din interfață, entitățile eveniment și declanșatoarele de dispozitiv.
 > S-MATE2 este suportat de protocol, dar nu a fost testat pe un dispozitiv real.
 
@@ -119,13 +121,16 @@ fără MQTT, fără gateway eWeLink.
    de pe telecomandă. Dă-i un nume.
 3. Repetă pasul 2 pentru fiecare telecomandă.
 
-## Maparea butoanelor, fără YAML
+## Ce fac butoanele, fără YAML
 
-În pagina integrării, apasă rotița ⚙ de pe rândul telecomenzii → *Adaugă o acțiune pe un buton* → apasă butonul pe telecomandă așa cum vrei
-să-l folosești (scurt, dublu sau lung) → alege acțiunea (comută, pornește,
-oprește, scenă, script) și entitățile. Mapările funcționează imediat și se pot
-șterge din același dialog. Cât dialogul așteaptă o apăsare, acea apăsare nu
-execută nimic.
+Când adaugi o telecomandă, dialogul continuă cu lista butoanelor ei. Alegi un
+buton și stabilești ce face la apăsare scurtă, dublă și lungă: comută,
+pornește sau oprește, și ce anume controlează (lumini, prize, scene,
+scripturi…). Nu știi ce număr are un buton? Alege *Nu știu care buton e* și
+apasă-l pe telecomandă.
+
+Ca să modifici mai târziu: în pagina integrării, apasă rotița ⚙ de pe rândul
+telecomenzii. Modificările se aplică imediat.
 
 ## Pentru automatizări
 

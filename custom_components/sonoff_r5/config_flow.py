@@ -20,6 +20,8 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers import selector, translation
 
+from homeassistant.data_entry_flow import section
+
 from .const import (
     CONF_ACTION,
     CONF_BUTTON,
@@ -30,14 +32,16 @@ from .const import (
     CONF_MODEL,
     CONF_NAME,
     DOMAIN,
-    KIND_DOMAINS,
-    KIND_SERVICES,
+    FORM_KINDS,
+    KIND_NONE,
+    KIND_SCENE,
+    KIND_SCRIPT,
+    KIND_TURN_ON,
     PRESS_TIMEOUT,
     SUBENTRY_REMOTE,
+    TARGET_DOMAINS,
 )
-from .protocol import ButtonPress
-
-CONF_REMOVE = "remove"
+from .protocol import ACTIONS, ButtonPress, button_count
 
 
 class SonoffR5ConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -71,8 +75,9 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         """Initialize the flow."""
         self._task: asyncio.Task[ButtonPress] | None = None
         self._press: ButtonPress | None = None
-        self._kind: str | None = None
-        self._capturing: str | None = None
+        self._name: str | None = None
+        self._new_mappings: list[dict[str, Any]] = []
+        self._button = 1
 
     @callback
     def async_remove(self) -> None:
@@ -115,8 +120,9 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
                 progress_action="wait_press",
                 progress_task=self._task,
             )
+        task, self._task = self._task, None
         try:
-            self._press = self._task.result()
+            self._press = task.result()
         except TimeoutError:
             return self.async_show_progress_done(next_step_id="no_press")
         return self.async_show_progress_done(next_step_id="name")
@@ -140,15 +146,8 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
                     description_placeholders={"name": subentry.title},
                 )
         if user_input is not None:
-            return self.async_create_entry(
-                title=user_input[CONF_NAME].strip() or press.device_id,
-                data={
-                    CONF_DEVICE_ID: press.device_id,
-                    CONF_MODEL: press.model,
-                    CONF_MAPPINGS: [],
-                },
-                unique_id=press.device_id,
-            )
+            self._name = user_input[CONF_NAME].strip() or press.device_id
+            return await self.async_step_buttons()
         return self.async_show_form(
             step_id="name",
             data_schema=vol.Schema(
@@ -165,15 +164,34 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
             },
         )
 
-    # ----- mapping buttons -------------------------------------------------
+    # ----- buttons: what each one does ------------------------------------
+
+    @property
+    def _is_new(self) -> bool:
+        """Return True while a remote is being added."""
+        return self.source != "reconfigure"
+
+    def _remote(self) -> tuple[str, str, str]:
+        """Return (device id, model, name) of the remote being edited."""
+        if self._is_new:
+            press = self._press
+            assert press is not None and self._name is not None
+            return press.device_id, press.model, self._name
+        subentry = self._get_reconfigure_subentry()
+        return subentry.data[CONF_DEVICE_ID], subentry.data[CONF_MODEL], subentry.title
 
     def _mappings(self) -> list[dict[str, Any]]:
         """Return a copy of the mappings of the remote."""
+        if self._is_new:
+            return [dict(item) for item in self._new_mappings]
         subentry = self._get_reconfigure_subentry()
         return [dict(item) for item in subentry.data.get(CONF_MAPPINGS, [])]
 
     def _save_mappings(self, mappings: list[dict[str, Any]]) -> None:
-        """Store the mappings; they take effect immediately."""
+        """Store the mappings; for an existing remote they apply at once."""
+        if self._is_new:
+            self._new_mappings = mappings
+            return
         subentry = self._get_reconfigure_subentry()
         self.hass.config_entries.async_update_subentry(
             self._get_entry(),
@@ -182,7 +200,7 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         )
 
     async def _async_labels(self) -> dict[str, str]:
-        """Return the translated names of press types and action kinds."""
+        """Return the translated words used in menus."""
         strings = await translation.async_get_translations(
             self.hass, self.hass.config.language, "selector", [DOMAIN]
         )
@@ -197,44 +215,63 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         state = self.hass.states.get(entity_id)
         return state.name if state else entity_id
 
-    async def _async_describe(self, mappings: list[dict[str, Any]]) -> list[str]:
-        """Return one readable line per mapping."""
-        labels = await self._async_labels()
-        lines = []
-        for item in mappings:
-            press = labels.get(
-                f"press.options.{item[CONF_ACTION]}", item[CONF_ACTION]
-            )
-            kind = labels.get(f"kind.options.{item[CONF_KIND]}", item[CONF_KIND])
-            names = ", ".join(self._entity_name(e) for e in item[CONF_ENTITIES])
-            lines.append(f"{item[CONF_BUTTON]} · {press} → {kind}: {names}")
-        return lines
+    @staticmethod
+    def _form_kind(kind: str) -> str:
+        """Scene and script mappings of version 0.2 are shown as "turn on"."""
+        return KIND_TURN_ON if kind in (KIND_SCENE, KIND_SCRIPT) else kind
+
+    def _summary(self, mappings: list[dict[str, Any]], labels: dict[str, str]) -> str:
+        """Describe what one button does, for the menu."""
+        parts = []
+        for action in ACTIONS:
+            for item in mappings:
+                if item[CONF_ACTION] != action:
+                    continue
+                press = labels.get(f"press.options.{action}", action)
+                kind = self._form_kind(item[CONF_KIND])
+                # the "scene" label is the short wording of "turn on"
+                key = KIND_SCENE if kind == KIND_TURN_ON else kind
+                kind = labels.get(f"kind.options.{key}", kind)
+                names = ", ".join(self._entity_name(e) for e in item[CONF_ENTITIES])
+                parts.append(f"{press}: {kind} {names}")
+        return "; ".join(parts) or labels.get("label.options.nothing", "–")
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Show the mappings of the remote."""
+        """Open the buttons of an existing remote."""
         if self._get_entry().state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="not_loaded")
+        return await self.async_step_buttons()
+
+    async def async_step_buttons(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """List the buttons and what each one does."""
+        labels = await self._async_labels()
+        _, model, name = self._remote()
         mappings = self._mappings()
-        lines = await self._async_describe(mappings)
-        options = ["add_mapping"]
-        if mappings:
-            options.append("remove_mapping")
-        options.append("finish")
+        word = labels.get("label.options.button", "Button")
+        options: dict[str, str] = {}
+        for button in range(1, button_count(model) + 1):
+            mine = [item for item in mappings if item[CONF_BUTTON] == button]
+            options[f"button_{button}"] = (
+                f"{word} {button} — {self._summary(mine, labels)}"
+            )
+        options["find"] = labels.get("label.options.find", "Find a button")
+        options["finish"] = labels.get(
+            "label.options.save" if self._is_new else "label.options.done", "Done"
+        )
         return self.async_show_menu(
-            step_id="reconfigure",
+            step_id="buttons",
             menu_options=options,
-            description_placeholders={
-                "name": self._get_reconfigure_subentry().title,
-                "mappings": "\n".join(f"- {line}" for line in lines) or "–",
-            },
+            description_placeholders={"name": name},
         )
 
     async def _async_wait_for_button(self) -> ButtonPress:
         """Wait for a press of this remote, without running its actions."""
         hub = self._get_entry().runtime_data
-        device_id: str = self._get_reconfigure_subentry().data[CONF_DEVICE_ID]
+        device_id = self._remote()[0]
         future = hub.async_capture(device_id)
         try:
             async with asyncio.timeout(PRESS_TIMEOUT):
@@ -242,133 +279,142 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         finally:
             hub.async_cancel_capture(device_id)
 
-    async def async_step_add_mapping(
+    async def async_step_find(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Ask the user to press the button to configure."""
+        """Identify a button by pressing it on the remote."""
         if self._task is None:
             self._task = self.hass.async_create_task(
                 self._async_wait_for_button(), eager_start=False
             )
         if not self._task.done():
             return self.async_show_progress(
-                step_id="add_mapping",
+                step_id="find",
                 progress_action="wait_button",
                 progress_task=self._task,
-                description_placeholders={
-                    "name": self._get_reconfigure_subentry().title
-                },
+                description_placeholders={"name": self._remote()[2]},
             )
         task, self._task = self._task, None
         try:
-            self._press = task.result()
+            self._button = task.result().button
         except (TimeoutError, asyncio.CancelledError):
-            return self.async_show_progress_done(next_step_id="reconfigure")
-        return self.async_show_progress_done(next_step_id="kind")
+            return self.async_show_progress_done(next_step_id="buttons")
+        return self.async_show_progress_done(next_step_id="button")
 
-    async def _async_press_placeholders(self) -> dict[str, str]:
-        press = self._press
-        assert press is not None
-        labels = await self._async_labels()
-        return {
-            "button": str(press.button),
-            "press": labels.get(f"press.options.{press.action}", press.action),
+    async def async_step_button(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Choose what one button does on short, double and long press."""
+        button = self._button
+        mappings = self._mappings()
+        current = {
+            item[CONF_ACTION]: item
+            for item in reversed(mappings)
+            if item[CONF_BUTTON] == button
         }
-
-    async def async_step_kind(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Choose what the button does."""
-        if user_input is not None:
-            self._kind = user_input[CONF_KIND]
-            return await self.async_step_target()
-        return self.async_show_form(
-            step_id="kind",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_KIND, default="toggle"): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=list(KIND_SERVICES),
-                            translation_key="kind",
-                            mode=selector.SelectSelectorMode.LIST,
-                        )
-                    )
-                }
-            ),
-            description_placeholders=await self._async_press_placeholders(),
-        )
-
-    async def async_step_target(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Choose the entities the action applies to."""
-        press = self._press
-        kind = self._kind
-        assert press is not None and kind is not None
         errors: dict[str, str] = {}
         if user_input is not None:
-            entities = list(user_input.get(CONF_ENTITIES) or [])
-            if not entities:
-                errors["base"] = "no_entities"
-            else:
-                new = {
-                    CONF_BUTTON: press.button,
-                    CONF_ACTION: press.action,
-                    CONF_KIND: kind,
-                    CONF_ENTITIES: entities,
-                }
-                mappings = [item for item in self._mappings() if item != new]
-                mappings.append(new)
-                mappings.sort(key=lambda item: (item[CONF_BUTTON], item[CONF_ACTION]))
-                self._save_mappings(mappings)
-                return await self.async_step_reconfigure()
-        return self.async_show_form(
-            step_id="target",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_ENTITIES): selector.EntitySelector(
-                        selector.EntitySelectorConfig(
-                            domain=KIND_DOMAINS[kind], multiple=True
-                        )
+            new: list[dict[str, Any]] = []
+            for action in ACTIONS:
+                chosen = user_input.get(action, {})
+                kind = chosen.get(CONF_KIND, KIND_NONE)
+                entities = list(chosen.get(CONF_ENTITIES) or [])
+                if kind == KIND_NONE:
+                    continue
+                if not entities:
+                    errors["base"] = "no_entities"
+                elif kind != KIND_TURN_ON and any(
+                    entity.startswith("scene.") for entity in entities
+                ):
+                    errors["base"] = "scene_only_on"
+                new.append(
+                    {
+                        CONF_BUTTON: button,
+                        CONF_ACTION: action,
+                        CONF_KIND: kind,
+                        CONF_ENTITIES: entities,
+                    }
+                )
+            if not errors:
+                kept = [item for item in mappings if item[CONF_BUTTON] != button]
+                self._save_mappings(
+                    sorted(
+                        [*kept, *new],
+                        key=lambda item: (
+                            item[CONF_BUTTON],
+                            ACTIONS.index(item[CONF_ACTION]),
+                        ),
                     )
-                }
+                )
+                return await self.async_step_buttons()
+            current = {item[CONF_ACTION]: item for item in new}
+
+        def _section(action: str) -> section:
+            item = current.get(action)
+            kind = self._form_kind(item[CONF_KIND]) if item else KIND_NONE
+            entities = list(item[CONF_ENTITIES]) if item else []
+            return section(
+                vol.Schema(
+                    {
+                        vol.Required(CONF_KIND, default=kind): selector.SelectSelector(
+                            selector.SelectSelectorConfig(
+                                options=FORM_KINDS,
+                                translation_key="kind",
+                                mode=selector.SelectSelectorMode.DROPDOWN,
+                            )
+                        ),
+                        vol.Optional(
+                            CONF_ENTITIES,
+                            description={"suggested_value": entities},
+                        ): selector.EntitySelector(
+                            selector.EntitySelectorConfig(
+                                domain=TARGET_DOMAINS, multiple=True
+                            )
+                        ),
+                    }
+                ),
+                {"collapsed": False},
+            )
+
+        return self.async_show_form(
+            step_id="button",
+            data_schema=vol.Schema(
+                {vol.Required(action): _section(action) for action in ACTIONS}
             ),
             errors=errors,
-            description_placeholders=await self._async_press_placeholders(),
-        )
-
-    async def async_step_remove_mapping(
-        self, user_input: dict[str, Any] | None = None
-    ) -> SubentryFlowResult:
-        """Delete mappings."""
-        mappings = self._mappings()
-        if user_input is not None:
-            remove = {int(index) for index in user_input.get(CONF_REMOVE, [])}
-            self._save_mappings(
-                [item for index, item in enumerate(mappings) if index not in remove]
-            )
-            return await self.async_step_reconfigure()
-        lines = await self._async_describe(mappings)
-        return self.async_show_form(
-            step_id="remove_mapping",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(CONF_REMOVE, default=[]): selector.SelectSelector(
-                        selector.SelectSelectorConfig(
-                            options=[
-                                selector.SelectOptionDict(value=str(index), label=line)
-                                for index, line in enumerate(lines)
-                            ],
-                            multiple=True,
-                            mode=selector.SelectSelectorMode.LIST,
-                        )
-                    )
-                }
-            ),
+            description_placeholders={
+                "button": str(button),
+                "name": self._remote()[2],
+            },
         )
 
     async def async_step_finish(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Close the dialog."""
-        return self.async_abort(reason="reconfigure_successful")
+        """Save a new remote, or close the dialog of an existing one."""
+        if not self._is_new:
+            return self.async_abort(reason="reconfigure_successful")
+        device_id, model, name = self._remote()
+        return self.async_create_entry(
+            title=name,
+            data={
+                CONF_DEVICE_ID: device_id,
+                CONF_MODEL: model,
+                CONF_MAPPINGS: self._new_mappings,
+            },
+            unique_id=device_id,
+        )
+
+
+def _open_button(button: int):
+    async def _step(
+        self: RemoteSubentryFlow, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        self._button = button
+        return await self.async_step_button()
+
+    return _step
+
+
+for _button in range(1, 7):
+    setattr(RemoteSubentryFlow, f"async_step_button_{_button}", _open_button(_button))

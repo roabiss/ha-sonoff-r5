@@ -174,9 +174,41 @@ async def test_add_remote_by_pressing(hass):
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"name": "R5.2"}
     )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "buttons"
+    assert list(result["menu_options"])[-1] == "finish"
+    assert result["menu_options"]["finish"] == "Save the remote"
+
+    # Set button 3 right away, identified by pressing it, then save.
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"next_step_id": "find"}
+    )
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    await asyncio.sleep(0)
+    _inject(hass, PROXY_A, _packet(3, 0, 40))
+    await hass.async_block_till_done()
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"])
+    assert result["step_id"] == "button", result
+    assert result["description_placeholders"]["button"] == "3"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "short": {"kind": "toggle", "entities": ["light.b"]},
+            "double": {"kind": "none"},
+            "hold": {"kind": "none"},
+        },
+    )
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"next_step_id": "finish"}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert hass.states.get("event.r5_2_button_1") is not None
+    _inject(hass, PROXY_A, _packet(3, 0, 41))
+    await hass.async_block_till_done()
+    assert len(toggles) == 1
 
     # Adding the same remote again is refused.
     result = await hass.config_entries.subentries.async_init(
@@ -234,102 +266,162 @@ async def _reconfigure(hass, entry):
     )
 
 
-async def test_map_button_from_ui_and_run_it(hass):
+async def _open(hass, flow_id, step):
+    return await hass.config_entries.subentries.async_configure(
+        flow_id, {"next_step_id": step}
+    )
+
+
+NONE = {"kind": "none"}
+
+
+async def test_set_buttons_from_ui_and_run_them(hass):
     entry = await _setup(hass)
     toggles = async_mock_service(hass, "homeassistant", "toggle")
-    scenes = async_mock_service(hass, "scene", "turn_on")
-    seen = _events(hass)
+    ons = async_mock_service(hass, "homeassistant", "turn_on")
+    offs = async_mock_service(hass, "homeassistant", "turn_off")
 
     result = await _reconfigure(hass, entry)
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["add_mapping", "finish"]
+    assert list(result["menu_options"]) == [
+        *(f"button_{n}" for n in range(1, 7)),
+        "find",
+        "finish",
+    ]
+    assert result["menu_options"]["button_4"] == "Button 4 — no action"
+    flow_id = result["flow_id"]
 
-    # Add: press button 4 double -> toggle light.b
+    # Button 4: double -> toggle a light, long -> activate a scene.
+    result = await _open(hass, flow_id, "button_4")
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "button"
+
+    # An action without a target, and a scene with "toggle", are refused.
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"next_step_id": "add_mapping"}
+        flow_id, {"short": {"kind": "toggle"}, "double": NONE, "hold": NONE}
     )
-    assert result["type"] is FlowResultType.SHOW_PROGRESS
-    await asyncio.sleep(0)
-    _inject(hass, PROXY_A, _packet(4, 1, 1))
-    await hass.async_block_till_done()
-    assert seen == []  # the press was captured by the dialog, nothing ran
-    result = await hass.config_entries.subentries.async_configure(result["flow_id"])
-    assert result["step_id"] == "kind", result
-    assert result["description_placeholders"] == {"button": "4", "press": "double"}
+    assert result["errors"] == {"base": "no_entities"}
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"kind": "toggle"}
+        flow_id,
+        {
+            "short": {"kind": "toggle", "entities": ["scene.seara"]},
+            "double": NONE,
+            "hold": NONE,
+        },
     )
-    assert result["step_id"] == "target"
+    assert result["errors"] == {"base": "scene_only_on"}
+
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"entities": ["light.b"]}
+        flow_id,
+        {
+            "short": NONE,
+            "double": {"kind": "toggle", "entities": ["light.b"]},
+            "hold": {"kind": "turn_on", "entities": ["scene.seara"]},
+        },
     )
     assert result["type"] is FlowResultType.MENU
-    assert "4 · double → Toggle: light.b" in result["description_placeholders"][
-        "mappings"
-    ]
-    assert result["menu_options"] == ["add_mapping", "remove_mapping", "finish"]
+    assert result["menu_options"]["button_4"] == (
+        "Button 4 — double: Toggle light.b; "
+        "long: Turn on scene.seara"
+    )
 
-    # Add a second one in the same dialog: button 1 short -> scene
+    # Button 1: short -> turn off two lights. Then close the dialog.
+    result = await _open(hass, flow_id, "button_1")
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"next_step_id": "add_mapping"}
+        flow_id,
+        {
+            "short": {"kind": "turn_off", "entities": ["light.a", "light.b"]},
+            "double": NONE,
+            "hold": NONE,
+        },
     )
-    await asyncio.sleep(0)
-    _inject(hass, PROXY_A, _packet(1, 0, 2))
-    await hass.async_block_till_done()
-    result = await hass.config_entries.subentries.async_configure(result["flow_id"])
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"kind": "scene"}
-    )
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"entities": ["scene.seara"]}
-    )
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"next_step_id": "finish"}
-    )
+    result = await _open(hass, flow_id, "finish")
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
 
-    # The mappings work, and only for the exact button and press type.
-    _inject(hass, PROXY_A, _packet(4, 0, 3))  # button 4 short: not mapped
+    # They run, only for the exact button and press type, once per press.
+    _inject(hass, PROXY_A, _packet(4, 0, 3))  # button 4 short: nothing set
     await hass.async_block_till_done()
-    assert toggles == []
+    assert toggles == [] and ons == [] and offs == []
     _inject(hass, PROXY_A, _packet(4, 1, 4))
     _inject(hass, PROXY_B, _packet(4, 1, 4))  # same press via second proxy
     await hass.async_block_till_done()
-    assert len(toggles) == 1
-    assert toggles[0].data == {"entity_id": ["light.b"]}
-    _inject(hass, PROXY_A, _packet(1, 0, 5))
+    assert [call.data for call in toggles] == [{"entity_id": ["light.b"]}]
+    _inject(hass, PROXY_A, _packet(4, 2, 5))
+    _inject(hass, PROXY_A, _packet(4, 2, 6))  # still holding
     await hass.async_block_till_done()
-    assert len(scenes) == 1
-    assert scenes[0].data == {"entity_id": ["scene.seara"]}
-    assert hass.states.get("event.r5_2_button_4") is not None  # no reload broke it
+    assert [call.data for call in ons] == [{"entity_id": ["scene.seara"]}]
+    _inject(hass, PROXY_A, _packet(1, 0, 7))
+    await hass.async_block_till_done()
+    assert [call.data for call in offs] == [{"entity_id": ["light.a", "light.b"]}]
+    assert hass.states.get("event.r5_2_button_4") is not None  # no reload
 
-    # Remove the first mapping.
+    # Reopen: clearing the form removes the actions of that button only.
     result = await _reconfigure(hass, entry)
+    flow_id = result["flow_id"]
+    result = await _open(hass, flow_id, "button_4")
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"next_step_id": "remove_mapping"}
+        flow_id, {"short": NONE, "double": NONE, "hold": NONE}
     )
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"remove": ["1"]}
-    )
-    assert result["type"] is FlowResultType.MENU
-    _inject(hass, PROXY_A, _packet(4, 1, 6))
+    assert result["menu_options"]["button_4"] == "Button 4 — no action"
+    assert result["menu_options"]["button_1"].startswith("Button 1 — short: Turn off")
+    _inject(hass, PROXY_A, _packet(4, 1, 8))
     await hass.async_block_till_done()
     assert len(toggles) == 1
 
 
-async def test_mapping_dialog_timeout_returns_to_menu(hass):
+async def test_find_button_by_pressing_and_timeout(hass):
     entry = await _setup(hass)
+    seen = _events(hass)
     result = await _reconfigure(hass, entry)
+    flow_id = result["flow_id"]
+
+    result = await _open(hass, flow_id, "find")
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    await asyncio.sleep(0)
+    _inject(hass, PROXY_A, _packet(5, 1, 1))
+    await hass.async_block_till_done()
+    assert seen == []  # the press was taken by the dialog, nothing ran
+    result = await hass.config_entries.subentries.async_configure(flow_id)
+    assert result["step_id"] == "button"
+    assert result["description_placeholders"] == {"button": "5", "name": "R5.2"}
+    result = await hass.config_entries.subentries.async_configure(
+        flow_id, {"short": NONE, "double": NONE, "hold": NONE}
+    )
+
     with patch("custom_components.sonoff_r5.config_flow.PRESS_TIMEOUT", 0.01):
-        result = await hass.config_entries.subentries.async_configure(
-            result["flow_id"], {"next_step_id": "add_mapping"}
-        )
+        result = await _open(hass, flow_id, "find")
         await asyncio.sleep(0.05)
         await hass.async_block_till_done()
-    result = await hass.config_entries.subentries.async_configure(result["flow_id"])
+    result = await hass.config_entries.subentries.async_configure(flow_id)
     assert result["type"] is FlowResultType.MENU
+
+
+async def test_mappings_made_with_version_0_2_still_work(hass):
+    entry = await _setup(hass)
+    subentry = next(iter(entry.subentries.values()))
+    hass.config_entries.async_update_subentry(
+        entry,
+        subentry,
+        data={
+            **subentry.data,
+            "mappings": [
+                {
+                    "button": 2,
+                    "action": "short",
+                    "kind": "scene",
+                    "entities": ["scene.seara"],
+                },
+            ],
+        },
+    )
+    scenes = async_mock_service(hass, "scene", "turn_on")
+    _inject(hass, PROXY_A, _packet(2, 0, 1))
+    await hass.async_block_till_done()
+    assert len(scenes) == 1
+    result = await _reconfigure(hass, entry)
+    assert result["menu_options"]["button_2"] == "Button 2 — short: Turn on scene.seara"
 
 
 async def test_device_trigger(hass):
