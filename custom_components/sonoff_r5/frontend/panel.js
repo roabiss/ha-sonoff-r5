@@ -13,7 +13,6 @@ const TEXT = {
     shortS: "short",
     doubleS: "double",
     holdS: "long",
-    action: "Action",
     none: "Nothing",
     toggle: "Toggle",
     turn_on: "Turn on",
@@ -33,9 +32,13 @@ const TEXT = {
     search: "Search lights, switches, scenes, scripts…",
     noMatch: "Nothing found",
     needTarget: "Choose what it controls",
-    sceneOnly: "A scene can only be used with “Turn on”.",
+    missing: "missing",
+    barrier: "Garage doors, gates and doors cannot be chosen: the remotes have no protection against forged presses.",
     saved: "Saved",
+    notSaved: "Not saved yet",
     saveError: "Could not save",
+    removed: "The remote that was open has been removed.",
+    notLoaded: "The integration is not loaded. Reload it from the integration page.",
     pressHint: "Press a button on the real remote to see which one it is.",
     pressed: "Pressed",
     loadError: "Could not load the remotes",
@@ -57,7 +60,6 @@ const TEXT = {
     shortS: "scurt",
     doubleS: "dublu",
     holdS: "lung",
-    action: "Acțiune",
     none: "Nimic",
     toggle: "Comută",
     turn_on: "Pornește",
@@ -77,9 +79,13 @@ const TEXT = {
     search: "Caută lumini, prize, scene, scripturi…",
     noMatch: "Nimic găsit",
     needTarget: "Alege ce controlează",
-    sceneOnly: "O scenă poate fi folosită doar cu „Pornește”.",
+    missing: "lipsește",
+    barrier: "Ușile de garaj, porțile și ușile nu pot fi alese: telecomenzile nu au protecție împotriva apăsărilor falsificate.",
     saved: "Salvat",
+    notSaved: "Încă nesalvat",
     saveError: "Nu am putut salva",
+    removed: "Telecomanda care era deschisă a fost ștearsă.",
+    notLoaded: "Integrarea nu este încărcată. Reîncarc-o din pagina integrării.",
     pressHint: "Apasă un buton pe telecomanda reală ca să vezi care este.",
     pressed: "Apăsat",
     loadError: "Nu am putut încărca telecomenzile",
@@ -103,12 +109,13 @@ const STYLE = `
   * { box-sizing:border-box; }
   .wrap { max-width:1040px; margin:0 auto; padding:16px 16px 48px; }
   .top { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:4px; }
-  .back { border:0; background:none; color:var(--primary-color,#03a9f4); font:inherit; font-size:14px; cursor:pointer; padding:8px 8px 8px 0; }
+  .back { border:0; background:none; color:var(--primary-color,#03a9f4); font:inherit; font-size:14px; cursor:pointer; padding:8px 8px 8px 0;
+    min-height:40px; }
   h1 { font-size:24px; font-weight:500; margin:0; }
   .sub { color:var(--secondary-text-color,#727272); margin:2px 0 18px; font-size:14px; }
   .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
   .tab { border:1px solid var(--divider-color,#ddd); background:var(--card-background-color,#fff); color:inherit;
-    border-radius:999px; padding:7px 16px; font:inherit; font-size:14px; cursor:pointer; }
+    border-radius:999px; padding:7px 16px; min-height:40px; font:inherit; font-size:14px; cursor:pointer; }
   .tab.on { background:var(--primary-color,#03a9f4); border-color:var(--primary-color,#03a9f4); color:var(--text-primary-color,#fff); }
   .grid { display:grid; grid-template-columns:minmax(280px,360px) 1fr; gap:28px; align-items:start; }
   @media (max-width:760px) { .grid { grid-template-columns:1fr; } .stage { position:static !important; } }
@@ -139,17 +146,19 @@ const STYLE = `
   .hint strong { color:var(--primary-text-color,#212121); }
   .copy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; font-size:13px;
     color:var(--secondary-text-color,#727272); }
-  .copysel { font:inherit; font-size:13px; padding:6px 8px; border-radius:8px; border:1px solid var(--divider-color,#ccc);
+  .copysel { font:inherit; font-size:16px; min-height:40px; padding:6px 8px; border-radius:8px; border:1px solid var(--divider-color,#ccc);
     background:var(--card-background-color,#fff); color:var(--primary-text-color,#212121); }
   .editor h2 { font-size:20px; font-weight:500; margin:0 0 12px; display:flex; align-items:baseline; gap:12px; }
   .status { font-size:13px; font-weight:400; color:var(--secondary-text-color,#727272); }
   .status.err { color:var(--error-color,#db4437); }
+  .status.wait { color:var(--warning-color,#b26a00); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .card { background:var(--card-background-color,#fff); border:1px solid var(--divider-color,#e0e0e0); border-radius:12px;
     padding:14px 16px 16px; margin-bottom:14px; }
   .card h3 { font-size:15px; font-weight:500; margin:0 0 10px; }
   .kinds { display:flex; gap:6px; flex-wrap:wrap; }
   .kind { border:1px solid var(--divider-color,#ddd); background:transparent; color:inherit; border-radius:8px; padding:7px 13px;
-    font:inherit; font-size:14px; cursor:pointer; }
+    min-height:40px; font:inherit; font-size:14px; cursor:pointer; }
   .kind.on { background:var(--primary-color,#03a9f4); border-color:var(--primary-color,#03a9f4); color:var(--text-primary-color,#fff); }
   .kinds.extra { margin-top:8px; }
   .kind.more { border-style:dashed; }
@@ -157,17 +166,19 @@ const STYLE = `
   .label { font-size:12px; color:var(--secondary-text-color,#727272); margin-bottom:6px; }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
   .chip { display:inline-flex; align-items:center; gap:6px; background:var(--secondary-background-color,#eee); border-radius:999px;
-    padding:4px 6px 4px 12px; font-size:13px; max-width:100%; }
+    padding:2px 2px 2px 12px; font-size:13px; max-width:100%; }
+  .chip.missing { outline:1px solid var(--error-color,#db4437); color:var(--error-color,#db4437); }
   .chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .chip button { border:0; background:none; cursor:pointer; color:inherit; font-size:16px; line-height:1; padding:2px 5px; border-radius:50%; }
+  .chip button { border:0; background:none; cursor:pointer; color:inherit; font-size:18px; line-height:1; padding:0; width:36px; height:36px;
+    flex:none; border-radius:50%; }
   .warn { font-size:13px; color:var(--error-color,#db4437); margin:2px 0 8px; }
   .note { font-size:12px; color:var(--secondary-text-color,#727272); margin-top:8px; }
   input.search { width:100%; padding:9px 12px; border-radius:8px; border:1px solid var(--divider-color,#ccc);
-    background:var(--card-background-color,#fff); color:inherit; font:inherit; font-size:14px; }
+    background:var(--card-background-color,#fff); color:inherit; font:inherit; font-size:16px; min-height:44px; }
   .results { margin-top:6px; max-height:230px; overflow:auto; border:1px solid var(--divider-color,#e0e0e0); border-radius:8px; }
   .results:empty { display:none; }
   .res { display:flex; justify-content:space-between; gap:12px; width:100%; border:0; background:none; color:inherit; font:inherit;
-    font-size:14px; text-align:left; padding:8px 12px; cursor:pointer; }
+    font-size:14px; text-align:left; padding:8px 12px; min-height:44px; align-items:center; cursor:pointer; }
   .res:hover { background:var(--secondary-background-color,#f0f0f0); }
   .res small { color:var(--secondary-text-color,#727272); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .empty { padding:8px 12px; font-size:13px; color:var(--secondary-text-color,#727272); }
@@ -192,18 +203,33 @@ class SonoffR5Panel extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    // The page is redrawn inside _app; the live region stays in place so
+    // that screen readers announce what is written into it.
+    this._app = el("div", {});
+    this._live = el("div", { class: "sr", role: "status", "aria-live": "polite" });
+    this.shadowRoot.append(el("style", {}, STYLE), this._app, this._live);
     this._remotes = null;
+    this._ready = false;     // the remotes were loaded at least once
+    this._loaded = true;     // the integration is loaded on the server
     this._kinds = {};
+    this._barriers = [];
     this._more = {};
     this._remoteId = null;
     this._button = 1;
     this._draft = null;      // { short:{kind,entities}, double:…, hold:… } of the open button
-    this._status = null;     // { text, error }
+    this._status = null;     // { text, error, wait }
     this._lastPress = null;
     this._query = {};
     this._error = null;
     this._saveTimer = null;
+    this._saving = 0;
     this._flashTimer = null;
+    this._retryTimer = null;
+    this._unsub = null;
+    this._loadSeq = 0;
+    this._lastLoad = 0;
+    this._onVisible = () => { if (document.visibilityState !== "hidden") this._refresh(); };
+    this._onReady = () => this._refresh(true);
   }
 
   set hass(hass) {
@@ -220,29 +246,110 @@ class SonoffR5Panel extends HTMLElement {
     return lang.startsWith("ro") ? TEXT.ro : TEXT.en;
   }
 
-  disconnectedCallback() {
-    if (this._unsub) { this._unsub.then((u) => u && u()).catch(() => {}); this._unsub = null; }
-    clearTimeout(this._saveTimer);
-    clearTimeout(this._flashTimer);
+  connectedCallback() {
+    document.addEventListener("visibilitychange", this._onVisible);
+    window.addEventListener("focus", this._onVisible);
+    if (!this._hass) return;
+    this._watchConnection(true);
+    this._subscribe();
+    if (this._ready) this._refresh(true);
   }
 
-  async _start() {
+  disconnectedCallback() {
+    this._flush();
+    this._unsubscribe();
+    this._watchConnection(false);
+    document.removeEventListener("visibilitychange", this._onVisible);
+    window.removeEventListener("focus", this._onVisible);
+    clearTimeout(this._flashTimer);
+    clearTimeout(this._retryTimer);
+  }
+
+  _start() {
     this._render();
+    if (this.isConnected) {
+      this._watchConnection(true);
+      this._subscribe();
+    }
+    this._load();
+  }
+
+  _watchConnection(on) {
+    const connection = this._hass && this._hass.connection;
+    if (!connection || !connection.addEventListener) return;
+    connection.removeEventListener("ready", this._onReady);
+    if (on) connection.addEventListener("ready", this._onReady);
+  }
+
+  /* Live highlight of the pressed button; optional, so failures are ignored. */
+  _subscribe() {
+    if (this._unsub || !this._hass || !this.isConnected) return;
+    let pending;
     try {
-      const data = await this._hass.callWS({ type: "sonoff_r5/remotes" });
-      this._remotes = data.remotes;
-      this._kinds = data.kinds;
-      const wanted = new URLSearchParams(window.location.search).get("remote");
-      const found = this._remotes.find((r) => r.subentry_id === wanted) || this._remotes[0];
-      this._remoteId = found ? found.subentry_id : null;
-      this._openButton(1);
+      pending = Promise.resolve(
+        this._hass.connection.subscribeEvents((ev) => this._onPress(ev.data), "sonoff_r5_press"));
+    } catch (_err) { return; }
+    this._unsub = pending;
+    pending.catch(() => { if (this._unsub === pending) this._unsub = null; });
+  }
+
+  _unsubscribe() {
+    const pending = this._unsub;
+    this._unsub = null;
+    if (pending) pending.then((unsub) => unsub && unsub()).catch(() => {});
+  }
+
+  /* Ask again, at most once a second: the list may have changed elsewhere. */
+  _refresh(force) {
+    if (!this._hass || !this.isConnected) return;
+    if (!force && Date.now() - this._lastLoad < 1000) return;
+    this._load();
+  }
+
+  async _load() {
+    const seq = ++this._loadSeq;
+    this._lastLoad = Date.now();
+    clearTimeout(this._retryTimer);
+    let data;
+    try {
+      data = await this._hass.callWS({ type: "sonoff_r5/remotes" });
     } catch (err) {
-      this._error = (err && err.message) || String(err);
+      if (seq !== this._loadSeq) return;
+      // A failed refresh keeps what is on the screen.
+      if (!this._ready) this._error = (err && err.message) || String(err);
+      this._render();
+      return;
+    }
+    if (seq !== this._loadSeq) return;
+    this._error = null;
+    this._kinds = data.kinds;
+    this._barriers = data.barrier_cover_classes || [];
+    this._loaded = data.loaded !== false;
+    if (!this._loaded) {
+      // Being reloaded, or turned off: keep the selection and look again.
+      if (!this._remotes) this._remotes = [];
+      if (this.isConnected) this._retryTimer = setTimeout(() => this._refresh(true), 3000);
+      this._render();
+      return;
+    }
+    const first = !this._ready;
+    this._ready = true;
+    this._remotes = data.remotes;
+    const wanted = first ? new URLSearchParams(window.location.search).get("remote") : this._remoteId;
+    const found = this._remotes.find((r) => r.subentry_id === wanted);
+    if (found && !first) {
+      // Show what is stored now, unless the user is in the middle of a change.
+      if (!this._dirty()) this._loadDraft();
+    } else {
+      clearTimeout(this._saveTimer);
+      this._saveTimer = null;
+      const open = found || this._remotes[0];
+      this._remoteId = open ? open.subentry_id : null;
+      this._lastPress = null;
+      this._openButton(1);
+      if (!first && wanted) this._status = { text: this._t.removed, error: true };
     }
     this._render();
-    try {
-      this._unsub = this._hass.connection.subscribeEvents((ev) => this._onPress(ev.data), "sonoff_r5_press");
-    } catch (_err) { /* live highlight is optional */ }
   }
 
   get _remote() {
@@ -254,22 +361,40 @@ class SonoffR5Panel extends HTMLElement {
     return remote ? remote.mappings.find((m) => m.button === button && m.action === press) : null;
   }
 
-  _openButton(button) {
-    this._button = button;
+  _loadDraft() {
     this._draft = {};
     for (const press of PRESSES) {
-      const m = this._mapping(button, press);
-      const kind = m ? (m.kind === "scene" || m.kind === "script" ? "turn_on" : m.kind) : "none";
-      this._draft[press] = { kind, entities: m ? [...m.entities] : [] };
+      const m = this._mapping(this._button, press);
+      this._draft[press] = { kind: m ? m.kind : "none", entities: m ? [...m.entities] : [] };
     }
+  }
+
+  _openButton(button) {
+    this._button = button;
+    this._loadDraft();
     this._status = null;
     this._query = {};
     this._more = {};
   }
 
+  /* Open another button or remote; what was being saved is sent first. */
+  _select(remoteId, button) {
+    this._flush();
+    if (remoteId !== this._remoteId) this._lastPress = null;
+    this._remoteId = remoteId;
+    this._openButton(button);
+    this._render();
+  }
+
   _allowed(kind, entityId) {
     const domains = this._kinds[kind] || [];
     return domains.includes(entityId.split(".")[0]);
+  }
+
+  /* Garage doors, gates and doors are not offered for the blinds actions. */
+  _offered(kind, state) {
+    if (!this._allowed(kind, state.entity_id)) return false;
+    return !(state.entity_id.startsWith("cover.") && this._barriers.includes(state.attributes.device_class));
   }
 
   _setKind(press, kind) {
@@ -281,9 +406,14 @@ class SonoffR5Panel extends HTMLElement {
     this._changed();
   }
 
+  _exists(entityId) {
+    return Boolean(this._hass.states[entityId]);
+  }
+
   _name(entityId) {
     const state = this._hass.states[entityId];
-    return (state && state.attributes.friendly_name) || entityId;
+    if (!state) return `${entityId} (${this._t.missing})`;
+    return state.attributes.friendly_name || entityId;
   }
 
   _problem(press) {
@@ -294,26 +424,57 @@ class SonoffR5Panel extends HTMLElement {
     return null;
   }
 
+  _dirty() {
+    return this._saveTimer != null || this._saving > 0 || PRESSES.some((p) => this._problem(p));
+  }
+
   _changed() {
-    this._render();
     clearTimeout(this._saveTimer);
-    if (PRESSES.some((p) => this._problem(p))) return;
-    this._saveTimer = setTimeout(() => this._save(), 250);
+    this._saveTimer = null;
+    if (PRESSES.some((p) => this._problem(p))) {
+      // Nothing is sent until the button is complete; say so, because what
+      // was saved before is still what the button does.
+      this._status = { text: this._t.notSaved, wait: true };
+    } else {
+      this._status = null;
+      this._saveTimer = setTimeout(() => { this._saveTimer = null; this._save(); }, 250);
+    }
+    this._render();
+  }
+
+  /* Send a save that is still waiting for its delay. */
+  _flush() {
+    if (this._saveTimer == null) return;
+    clearTimeout(this._saveTimer);
+    this._saveTimer = null;
+    this._save();
+  }
+
+  _errorText(err) {
+    if (err && err.code === "barrier_cover") return this._t.barrier;
+    return `${this._t.saveError}: ${(err && err.message) || err}`;
   }
 
   async _save() {
     const subentryId = this._remoteId;
     const button = this._button;
     const actions = {};
-    for (const press of PRESSES) actions[press] = { kind: this._draft[press].kind, entities: this._draft[press].entities };
+    for (const press of PRESSES) actions[press] = { kind: this._draft[press].kind, entities: [...this._draft[press].entities] };
+    this._saving += 1;
+    let status;
     try {
       const result = await this._hass.callWS({ type: "sonoff_r5/set_button", subentry_id: subentryId, button, actions });
-      const remote = this._remotes.find((r) => r.subentry_id === subentryId);
+      const remote = (this._remotes || []).find((r) => r.subentry_id === subentryId);
       if (remote) remote.mappings = result.mappings;
-      this._status = { text: this._t.saved };
+      status = { text: this._t.saved };
     } catch (err) {
-      this._status = { text: `${this._t.saveError}: ${(err && err.message) || err}`, error: true };
+      status = { text: this._errorText(err), error: true };
+      if (err && err.code === "not_found") this._refresh(true);
     }
+    this._saving -= 1;
+    // "Saved" belongs to the button it was about; an error is always shown.
+    const same = this._remoteId === subentryId && this._button === button && this._saveTimer == null;
+    if (status.error || (same && !PRESSES.some((p) => this._problem(p)))) this._status = status;
     this._render();
   }
 
@@ -324,15 +485,17 @@ class SonoffR5Panel extends HTMLElement {
     if (!target || !source) return;
     const question = t.copyConfirm.replace("{to}", target.name).replace("{from}", source.name);
     if (!window.confirm(question)) return;
+    this._flush();
     try {
       const result = await this._hass.callWS({
         type: "sonoff_r5/copy", from_subentry_id: source.subentry_id, to_subentry_id: target.subentry_id,
       });
       target.mappings = result.mappings;
-      this._openButton(this._button);
+      if (this._remoteId === target.subentry_id) this._openButton(this._button);
       this._status = { text: t.copied };
     } catch (err) {
-      this._status = { text: `${t.saveError}: ${(err && err.message) || err}`, error: true };
+      this._status = { text: this._errorText(err), error: true };
+      if (err && err.code === "not_found") this._refresh(true);
     }
     this._render();
   }
@@ -366,19 +529,24 @@ class SonoffR5Panel extends HTMLElement {
       el("div", { class: "sub" }, t.subtitle));
 
     if (this._error) wrap.append(el("div", { class: "msg" }, `${t.loadError}: ${this._error}`));
+    else if (!this._loaded) wrap.append(el("div", { class: "msg" }, t.notLoaded));
     else if (this._remotes && !this._remotes.length) wrap.append(el("div", { class: "msg" }, t.noRemotes));
     else if (this._remote) {
       if (this._remotes.length > 1) {
-        wrap.append(el("div", { class: "tabs" }, this._remotes.map((r) =>
-          el("button", {
-            class: `tab${r.subentry_id === this._remoteId ? " on" : ""}`,
-            onclick: () => { this._remoteId = r.subentry_id; this._lastPress = null; this._openButton(1); this._render(); },
-          }, r.name))));
+        wrap.append(el("div", { class: "tabs" }, this._remotes.map((r) => {
+          const on = r.subentry_id === this._remoteId;
+          return el("button", {
+            class: `tab${on ? " on" : ""}`, "aria-pressed": String(on),
+            onclick: () => this._select(r.subentry_id, 1),
+          }, r.name);
+        })));
       }
       wrap.append(el("div", { class: "grid" }, this._renderStage(), this._renderEditor()));
     }
 
-    root.replaceChildren(el("style", {}, STYLE), wrap);
+    this._app.replaceChildren(wrap);
+    const said = this._status ? this._status.text : "";
+    if (this._live.textContent !== said) this._live.textContent = said;
     if (keep) {
       const input = root.querySelector(`input[data-search="${keep}"]`);
       if (input) { input.focus(); try { input.setSelectionRange(caret, caret); } catch (_e) { /* ignore */ } }
@@ -399,10 +567,11 @@ class SonoffR5Panel extends HTMLElement {
         return el("div", { class: "line" }, el("b", {}, `${t[`${press}S`]} `), what, m.entities.map((e) => this._name(e)).join(", "));
       });
       const parts = [el("div", { class: "led" }), el("div", { class: "num" }, button), ...lines];
+      const on = button === this._button;
       keys.push(el("button", {
-        class: `key ${row}${button === this._button ? " sel" : ""}${this._flash === button ? " flash" : ""}`,
-        title: `${t.button} ${button}`,
-        onclick: () => { this._openButton(button); this._render(); },
+        class: `key ${row}${on ? " sel" : ""}${this._flash === button ? " flash" : ""}`,
+        title: `${t.button} ${button}`, "aria-pressed": String(on),
+        onclick: () => this._select(this._remoteId, button),
       }, parts));
     }
     const press = this._lastPress;
@@ -430,28 +599,26 @@ class SonoffR5Panel extends HTMLElement {
     const cards = PRESSES.map((press) => {
       const d = this._draft[press];
       const showMore = this._more[press] != null ? this._more[press] : MORE_KINDS.includes(d.kind);
+      const kindButton = (kind) => el("button", {
+        class: `kind${d.kind === kind ? " on" : ""}`, "aria-pressed": String(d.kind === kind),
+        onclick: () => this._setKind(press, kind),
+      }, t[kind]);
       const card = el("div", { class: "card" },
         el("h3", {}, t[press]),
         el("div", { class: "kinds" },
-          KINDS.map((kind) => el("button", {
-            class: `kind${d.kind === kind ? " on" : ""}`,
-            onclick: () => this._setKind(press, kind),
-          }, t[kind])),
+          KINDS.map(kindButton),
           el("button", {
-            class: `kind more${showMore ? " open" : ""}`,
+            class: `kind more${showMore ? " open" : ""}`, "aria-expanded": String(showMore),
             onclick: () => { this._more[press] = !showMore; this._render(); },
           }, `${t.more} ${showMore ? "▴" : "▾"}`)),
-        showMore ? el("div", { class: "kinds extra" }, MORE_KINDS.map((kind) => el("button", {
-          class: `kind${d.kind === kind ? " on" : ""}`,
-          onclick: () => this._setKind(press, kind),
-        }, t[kind]))) : null);
+        showMore ? el("div", { class: "kinds extra" }, MORE_KINDS.map(kindButton)) : null);
       if (d.kind !== "none") {
         const problem = this._problem(press);
         const query = (this._query[press] || "").trim().toLowerCase();
         let results = [];
         if (query || !d.entities.length) {
           const matches = Object.values(this._hass.states).filter((s) => {
-            if (!this._allowed(d.kind, s.entity_id) || d.entities.includes(s.entity_id)) return false;
+            if (!this._offered(d.kind, s) || d.entities.includes(s.entity_id)) return false;
             const name = (s.attributes.friendly_name || "").toLowerCase();
             return name.includes(query) || s.entity_id.includes(query);
           }).sort((a, b) => this._name(a.entity_id).localeCompare(this._name(b.entity_id))).slice(0, 60);
@@ -462,18 +629,20 @@ class SonoffR5Panel extends HTMLElement {
               }, el("span", {}, this._name(s.entity_id)), el("small", {}, s.entity_id)))
             : [el("div", { class: "empty" }, t.noMatch)];
         }
+        const placeholder = BRIGHTNESS.includes(d.kind) ? t.searchLight : d.kind.startsWith("cover_") ? t.searchCover : t.search;
         card.append(el("div", { class: "target" },
           el("div", { class: "label" }, t.controls),
           d.entities.length ? el("div", { class: "chips" }, d.entities.map((entity) =>
-            el("span", { class: "chip", title: entity }, el("span", {}, this._name(entity)),
+            el("span", { class: `chip${this._exists(entity) ? "" : " missing"}`, title: entity }, el("span", {}, this._name(entity)),
               el("button", {
-                title: t.remove, "aria-label": t.remove,
+                title: t.remove, "aria-label": `${t.remove}: ${this._name(entity)}`,
                 onclick: () => { d.entities = d.entities.filter((e) => e !== entity); this._changed(); },
               }, "×")))) : null,
           problem ? el("div", { class: "warn" }, problem) : null,
           el("input", {
             class: "search", type: "search", "data-search": press,
-            placeholder: BRIGHTNESS.includes(d.kind) ? t.searchLight : d.kind.startsWith("cover_") ? t.searchCover : t.search, value: this._query[press] || "",
+            "aria-label": `${t[press]}: ${placeholder}`,
+            placeholder, value: this._query[press] || "",
             oninput: (ev) => { this._query[press] = ev.target.value; this._render(); },
           }),
           el("div", { class: "results" }, results),
@@ -485,7 +654,7 @@ class SonoffR5Panel extends HTMLElement {
     const status = this._status;
     return el("div", { class: "editor" },
       el("h2", {}, `${t.button} ${this._button}`,
-        status ? el("span", { class: `status${status.error ? " err" : ""}` }, status.text) : null),
+        status ? el("span", { class: `status${status.error ? " err" : ""}${status.wait ? " wait" : ""}` }, status.text) : null),
       cards);
   }
 }

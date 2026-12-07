@@ -78,12 +78,25 @@ def _find_payload(raw: bytes) -> bytes | None:
     return None
 
 
+def _press_payload(raw: bytes) -> bytes | None:
+    """Return ``p`` if the advertisement has the size of a press."""
+    p = _find_payload(raw)
+    if p is None or len(p) < _PAYLOAD_LEN:
+        return None
+    return p
+
+
+def _decrypt(p: bytes) -> bytes:
+    seed = p[15]
+    return bytes(p[16 + i] ^ _XOR_TABLE[i] ^ seed for i in range(10))
+
+
 def parse(raw: bytes | None) -> ButtonPress | None:
     """Decode a raw advertisement; return None if it is not a valid press."""
     if not raw:
         return None
-    p = _find_payload(raw)
-    if p is None or len(p) < _PAYLOAD_LEN:
+    p = _press_payload(raw)
+    if p is None:
         return None
     if p[5] != 0x78 or p[6] != 0xF6:
         return None
@@ -92,9 +105,8 @@ def parse(raw: bytes | None) -> ButtonPress | None:
         return None
     model, buttons = device_type
 
-    seed = p[15]
-    button = p[17] ^ _XOR_TABLE[1] ^ seed
-    action = p[18] ^ _XOR_TABLE[2] ^ seed
+    dec = _decrypt(p)
+    button, action = dec[1], dec[2]
     if button >= buttons or action >= len(ACTIONS):
         return None
 
@@ -110,8 +122,5 @@ def parse(raw: bytes | None) -> ButtonPress | None:
 
 def decrypt(raw: bytes) -> bytes | None:
     """Return the 10 decrypted bytes, for diagnostics."""
-    p = _find_payload(raw)
-    if p is None or len(p) < _PAYLOAD_LEN:
-        return None
-    seed = p[15]
-    return bytes(p[16 + i] ^ _XOR_TABLE[i] ^ seed for i in range(10))
+    p = _press_payload(raw)
+    return None if p is None else _decrypt(p)

@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/roabiss/ha-sonoff-r5?style=for-the-badge)](LICENSE)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/ha-sonoff-r5/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/ha-sonoff-r5/actions/workflows/validate.yml)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
 
 *Unofficial integration. Not affiliated with SONOFF or eWeLink. [Română mai jos](#sonoff-r5-pentru-home-assistant).*
 
@@ -38,8 +38,8 @@ the ESP, no MQTT, no eWeLink gateway.
 
 ## Requirements
 
-- Home Assistant 2026.2 or newer (developed on 2026.12), with the Bluetooth
-  integration set up.
+- Home Assistant 2026.8 or newer (developed and tested on 2026.12), with the
+  Bluetooth integration set up.
 - At least one Bluetooth proxy in range that forwards raw advertisements
   (ESPHome proxies do).
 
@@ -71,12 +71,17 @@ see which one it is. Changes are saved immediately.
 
 The editor does not appear in the sidebar. Open it from:
 
-- the integration page: **Configure**, or the gear icon ⚙ on the row of the
-  remote → *Open the visual editor*;
+- the integration page: **Sonoff R5 settings**, or the gear icon ⚙ on the row
+  of the remote → *Open the visual editor*;
 - the device page of the remote: **Visit**.
 
 The same settings are also available as a plain list in the gear dialog, and
 right after adding a remote.
+
+If something a button controls is deleted, the editor marks it as *missing*;
+if it only gets another entity ID, the button follows it. Garage doors, gates
+and doors are not offered for the blinds actions (see the last point of the
+[disclaimer](#credits-license-disclaimer)).
 
 ## For automations
 
@@ -103,7 +108,8 @@ conditions:
 
 On the integration page choose **Enable debug logging**, press a few buttons,
 then disable it; the downloaded log contains one line per received packet
-(`PRESS` / `DUPLICATE`, remote id, button, action, proxy, RSSI).
+(`PRESS` / `DUPLICATE` / `HOLD-REPEAT`, remote id, button, action, proxy,
+RSSI). `HOLD-REPEAT` is a further packet of a button that is still held.
 
 ## Credits, license, disclaimer
 
@@ -147,6 +153,13 @@ fără MQTT, fără gateway eWeLink.
 > S-MATE2 este suportat și acoperit de teste simulate, dar nu a fost încercat pe un
 > dispozitiv real.
 
+## Cerințe
+
+- Home Assistant 2026.8 sau mai nou (dezvoltat și testat pe 2026.12), cu
+  integrarea Bluetooth configurată.
+- Cel puțin un proxy Bluetooth în raza telecomenzii, care transmite reclamele
+  brute (proxy-urile ESPHome o fac).
+
 ## Instalare
 
 **HACS:** HACS → meniu → Custom repositories → adaugă
@@ -173,12 +186,17 @@ se salvează imediat.
 
 Editorul nu apare în bara laterală. Îl deschizi din:
 
-- pagina integrării: **Configurează**, sau rotița ⚙ de pe rândul telecomenzii
-  → *Deschide editorul vizual*;
+- pagina integrării: butonul de setări al integrării (**Sonoff R5 settings**),
+  sau rotița ⚙ de pe rândul telecomenzii → *Deschide editorul vizual*;
 - pagina dispozitivului (telecomanda): **Vizitează**.
 
 Aceleași setări există și ca listă simplă în dialogul rotiței și imediat după
 adăugarea unei telecomenzi.
+
+Dacă ceva controlat de un buton este șters, editorul îl marchează cu
+*lipsește*; dacă doar își schimbă identificatorul de entitate, butonul îl
+urmează. Ușile de garaj, porțile și ușile nu sunt oferite la acțiunile de
+jaluzele (vezi ultimul punct din [limitări](#surse-licență-limitări)).
 
 ## Pentru automatizări
 
@@ -193,8 +211,9 @@ O apăsare lungă produce un singur `hold`, oricât ții butonul apăsat.
 
 În pagina integrării alege **Activează jurnalizarea de depanare**, apasă câteva
 butoane, apoi dezactiveaz-o; jurnalul descărcat conține câte o linie pentru
-fiecare pachet primit (`PRESS` / `DUPLICATE`, identificator, buton, acțiune,
-proxy, RSSI).
+fiecare pachet primit (`PRESS` / `DUPLICATE` / `HOLD-REPEAT`, identificator,
+buton, acțiune, proxy, RSSI). `HOLD-REPEAT` este încă un pachet al unui buton
+ținut apăsat.
 
 ## Surse, licență, limitări
 

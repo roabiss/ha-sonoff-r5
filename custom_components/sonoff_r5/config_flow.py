@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
+from functools import wraps
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.components import bluetooth
-from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryState,
@@ -16,11 +17,12 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     ConfigSubentryFlow,
     SubentryFlowResult,
+    UnknownEntry,
+    UnknownSubEntry,
 )
 from homeassistant.core import callback
-from homeassistant.helpers import selector, translation
-
 from homeassistant.data_entry_flow import section
+from homeassistant.helpers import selector, translation
 
 from .const import (
     CONF_ACTION,
@@ -34,22 +36,40 @@ from .const import (
     DOMAIN,
     FORM_KINDS,
     KIND_NONE,
-    KIND_SCENE,
-    KIND_SCRIPT,
-    KIND_TURN_ON,
     PRESS_TIMEOUT,
     SUBENTRY_REMOTE,
     TARGET_DOMAINS,
-    mapping_problem,
 )
+from .mappings import build_button
 from .panel import panel_path
 from .protocol import ACTIONS, ButtonPress, button_count
+
+type _Step = Callable[
+    [RemoteSubentryFlow, dict[str, Any] | None], Awaitable[SubentryFlowResult]
+]
+
+
+def _abort_if_removed(step: _Step) -> _Step:
+    """End the dialog if its remote was deleted while it was open."""
+
+    @wraps(step)
+    async def _wrapped(
+        self: RemoteSubentryFlow, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        try:
+            return await step(self, user_input)
+        except (UnknownEntry, UnknownSubEntry):
+            return self.async_abort(reason="remote_removed")
+
+    return _wrapped
 
 
 class SonoffR5ConfigFlow(ConfigFlow, domain=DOMAIN):
     """Add the integration (once)."""
 
     VERSION = 1
+    # 1.2: mappings no longer use the "scene" and "script" kinds of 0.2.
+    MINOR_VERSION = 2
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -91,20 +111,9 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
 
     async def _async_wait_for_any_press(self) -> ButtonPress:
         """Wait until any remote sends a press."""
-        hub = self._get_entry().runtime_data
-        future: asyncio.Future[ButtonPress] = self.hass.loop.create_future()
-
-        @callback
-        def _on_press(press: ButtonPress, info: BluetoothServiceInfoBleak) -> None:
-            if not future.done():
-                future.set_result(press)
-
-        remove = hub.async_listen_any(_on_press)
-        try:
-            async with asyncio.timeout(PRESS_TIMEOUT):
-                return await future
-        finally:
-            remove()
+        future = self._get_entry().runtime_data.async_wait_any()
+        async with asyncio.timeout(PRESS_TIMEOUT):
+            return await future
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -127,6 +136,9 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
             self._press = task.result()
         except TimeoutError:
             return self.async_show_progress_done(next_step_id="no_press")
+        except asyncio.CancelledError:
+            # The integration was reloaded or unloaded while waiting.
+            return self.async_show_progress_done(next_step_id="interrupted")
         return self.async_show_progress_done(next_step_id="name")
 
     async def async_step_no_press(
@@ -134,6 +146,12 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """No remote was heard in time."""
         return self.async_abort(reason="no_press")
+
+    async def async_step_interrupted(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """The integration stopped listening while the dialog waited."""
+        return self.async_abort(reason="interrupted")
 
     async def async_step_name(
         self, user_input: dict[str, Any] | None = None
@@ -213,14 +231,12 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
             if key.startswith(prefix)
         }
 
-    def _entity_name(self, entity_id: str) -> str:
-        state = self.hass.states.get(entity_id)
-        return state.name if state else entity_id
-
-    @staticmethod
-    def _form_kind(kind: str) -> str:
-        """Scene and script mappings of version 0.2 are shown as "turn on"."""
-        return KIND_TURN_ON if kind in (KIND_SCENE, KIND_SCRIPT) else kind
+    def _entity_name(self, entity_id: str, labels: dict[str, str]) -> str:
+        """Return the name of a target, marked if it does not exist."""
+        if (state := self.hass.states.get(entity_id)) is not None:
+            return state.name
+        missing = labels.get("label.options.missing", "missing")
+        return f"{entity_id} ({missing})"
 
     def _summary(self, mappings: list[dict[str, Any]], labels: dict[str, str]) -> str:
         """Describe what one button does, for the menu."""
@@ -230,14 +246,18 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
                 if item[CONF_ACTION] != action:
                     continue
                 press = labels.get(f"press.options.{action}", action)
-                kind = self._form_kind(item[CONF_KIND])
-                # the "scene" label is the short wording of "turn on"
-                key = KIND_SCENE if kind == KIND_TURN_ON else kind
-                kind = labels.get(f"kind.options.{key}", kind)
-                names = ", ".join(self._entity_name(e) for e in item[CONF_ENTITIES])
+                kind = item[CONF_KIND]
+                # the menu has its own, shorter wording for some kinds
+                kind = labels.get(
+                    f"label.options.{kind}", labels.get(f"kind.options.{kind}", kind)
+                )
+                names = ", ".join(
+                    self._entity_name(entity, labels) for entity in item[CONF_ENTITIES]
+                )
                 parts.append(f"{press}: {kind} {names}")
         return "; ".join(parts) or labels.get("label.options.nothing", "–")
 
+    @_abort_if_removed
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
@@ -246,6 +266,7 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
             return self.async_abort(reason="not_loaded")
         return await self.async_step_buttons()
 
+    @_abort_if_removed
     async def async_step_buttons(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
@@ -277,15 +298,11 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
 
     async def _async_wait_for_button(self) -> ButtonPress:
         """Wait for a press of this remote, without running its actions."""
-        hub = self._get_entry().runtime_data
-        device_id = self._remote()[0]
-        future = hub.async_capture(device_id)
-        try:
-            async with asyncio.timeout(PRESS_TIMEOUT):
-                return await future
-        finally:
-            hub.async_cancel_capture(device_id)
+        future = self._get_entry().runtime_data.async_capture(self._remote()[0])
+        async with asyncio.timeout(PRESS_TIMEOUT):
+            return await future
 
+    @_abort_if_removed
     async def async_step_find(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
@@ -304,10 +321,13 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         task, self._task = self._task, None
         try:
             self._button = task.result().button
-        except (TimeoutError, asyncio.CancelledError):
+        except (TimeoutError, asyncio.CancelledError, UnknownEntry, UnknownSubEntry):
+            # Nothing pressed, another dialog took over, the integration was
+            # reloaded or the remote is gone: the menu sorts out which.
             return self.async_show_progress_done(next_step_id="buttons")
         return self.async_show_progress_done(next_step_id="button")
 
+    @_abort_if_removed
     async def async_step_button(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
@@ -321,41 +341,18 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         }
         errors: dict[str, str] = {}
         if user_input is not None:
-            new: list[dict[str, Any]] = []
-            for action in ACTIONS:
-                chosen = user_input.get(action, {})
-                kind = chosen.get(CONF_KIND, KIND_NONE)
-                entities = list(chosen.get(CONF_ENTITIES) or [])
-                if kind == KIND_NONE:
-                    continue
-                problem = mapping_problem(kind, entities)
-                if problem:
-                    errors["base"] = problem
-                new.append(
-                    {
-                        CONF_BUTTON: button,
-                        CONF_ACTION: action,
-                        CONF_KIND: kind,
-                        CONF_ENTITIES: entities,
-                    }
-                )
-            if not errors:
-                kept = [item for item in mappings if item[CONF_BUTTON] != button]
-                self._save_mappings(
-                    sorted(
-                        [*kept, *new],
-                        key=lambda item: (
-                            item[CONF_BUTTON],
-                            ACTIONS.index(item[CONF_ACTION]),
-                        ),
-                    )
-                )
+            merged, new, problem = build_button(
+                self.hass, mappings, button, user_input
+            )
+            if problem is None:
+                self._save_mappings(merged)
                 return await self.async_step_buttons()
+            errors["base"] = problem
             current = {item[CONF_ACTION]: item for item in new}
 
         def _section(action: str) -> section:
             item = current.get(action)
-            kind = self._form_kind(item[CONF_KIND]) if item else KIND_NONE
+            kind = item[CONF_KIND] if item else KIND_NONE
             entities = list(item[CONF_ENTITIES]) if item else []
             return section(
                 vol.Schema(
@@ -392,6 +389,7 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
             },
         )
 
+    @_abort_if_removed
     async def async_step_finish(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
@@ -410,7 +408,8 @@ class RemoteSubentryFlow(ConfigSubentryFlow):
         )
 
 
-def _open_button(button: int):
+def _open_button(button: int) -> _Step:
+    @_abort_if_removed
     async def _step(
         self: RemoteSubentryFlow, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:

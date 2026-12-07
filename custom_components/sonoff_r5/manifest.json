@@ -1,6 +1,9 @@
 {
   "domain": "sonoff_r5",
   "name": "Sonoff R5",
+  "categories": [
+    "buttons_remotes"
+  ],
   "codeowners": [
     "@roabiss"
   ],
@@ -17,5 +20,5 @@
   "issue_tracker": "https://github.com/roabiss/ha-sonoff-r5/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.6.2"
+  "version": "0.7.0"
 }

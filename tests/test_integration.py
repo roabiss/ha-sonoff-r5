@@ -1,33 +1,29 @@
 """End-to-end tests inside a real Home Assistant core."""
 
 import asyncio
+import logging
 import time
 from unittest.mock import patch
 
 import pytest
-
-pytest.importorskip("pytest_homeassistant_custom_component")
-
-from bleak.backends.device import BLEDevice  # noqa: E402
-from bleak.backends.scanner import AdvertisementData  # noqa: E402
-from homeassistant.components import bluetooth, frontend  # noqa: E402
-from homeassistant.components.bluetooth import (  # noqa: E402
+from bleak.backends.device import BLEDevice
+from bleak.backends.scanner import AdvertisementData
+from homeassistant.components import bluetooth, frontend
+from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
 )
-from homeassistant.config_entries import ConfigSubentryData  # noqa: E402
-from homeassistant.core import callback  # noqa: E402
-from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
-from homeassistant.helpers import device_registry as dr  # noqa: E402
-from homeassistant.helpers import entity_registry as er  # noqa: E402
-from homeassistant.setup import async_setup_component  # noqa: E402
-from pytest_homeassistant_custom_component.common import (  # noqa: E402
-    MockConfigEntry,
-    async_mock_service,
-)
+from homeassistant.config_entries import ConfigSubentryData
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
-from custom_components.sonoff_r5 import device_trigger  # noqa: E402
-from custom_components.sonoff_r5.const import DOMAIN  # noqa: E402
-from custom_components.sonoff_r5.protocol import ADDRESS  # noqa: E402
+from custom_components.sonoff_r5 import device_trigger
+from custom_components.sonoff_r5.const import DOMAIN
+from custom_components.sonoff_r5.hub import DATA_MEMORY
+from custom_components.sonoff_r5.protocol import ADDRESS
 
 B4_FIRST = "0201021b05ffffee1bc878f64a4790bfa1b2c3d48986b337d6ae9d26706f05"
 B4_SECOND = "0201021b05ffffee1bc878f64a4790bea1b2c3d4a5aa9f1bfa82b1095cb3ce"
@@ -75,11 +71,15 @@ def _inject(hass, source: str, raw_hex: str, rssi: int = -70) -> None:
     )
 
 
-async def _setup(hass, with_remote: bool = True) -> MockConfigEntry:
+async def _setup(hass, with_remote: bool = True, mappings=()) -> MockConfigEntry:
     subentries = (
         [
             ConfigSubentryData(
-                data={"device_id": "A1B2C3D4", "model": "R5", "mappings": []},
+                data={
+                    "device_id": "A1B2C3D4",
+                    "model": "R5",
+                    "mappings": list(mappings),
+                },
                 subentry_type="remote",
                 title="R5.2",
                 unique_id="A1B2C3D4",
@@ -97,6 +97,18 @@ async def _setup(hass, with_remote: bool = True) -> MockConfigEntry:
     return entry
 
 
+def _named(hass, **names: str) -> None:
+    """Create the entities the buttons control: light__b="Lamp B"."""
+    for key, name in names.items():
+        hass.states.async_set(key.replace("__", "."), "off", {"friendly_name": name})
+
+
+def _device(hass, entry, remote_id: str = "A1B2C3D4"):
+    return dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, remote_id), entry.entry_id
+    )
+
+
 def _events(hass):
     seen = []
 
@@ -111,10 +123,10 @@ def _events(hass):
 
 
 async def test_entities_and_presses(hass):
-    await _setup(hass)
+    entry = await _setup(hass)
     for n in range(1, 7):
         assert hass.states.get(f"event.r5_2_button_{n}") is not None
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
+    device = _device(hass, entry)
     assert device.name == "R5.2"
 
     seen = _events(hass)
@@ -287,6 +299,7 @@ NONE = {"kind": "none"}
 
 async def test_set_buttons_from_ui_and_run_them(hass):
     entry = await _setup(hass)
+    _named(hass, light__a="Lamp A", light__b="Lamp B", scene__seara="Evening")
     toggles = async_mock_service(hass, "homeassistant", "toggle")
     ons = async_mock_service(hass, "homeassistant", "turn_on")
     offs = async_mock_service(hass, "homeassistant", "turn_off")
@@ -331,8 +344,8 @@ async def test_set_buttons_from_ui_and_run_them(hass):
     )
     assert result["type"] is FlowResultType.MENU
     assert result["menu_options"]["button_4"] == (
-        "Button 4 — double: Toggle light.b; "
-        "long: Turn on scene.seara"
+        "Button 4 — double: Toggle Lamp B; "
+        "long: Turn on Evening"
     )
 
     # Button 1: short -> turn off two lights. Then close the dialog.
@@ -408,35 +421,77 @@ async def test_find_button_by_pressing_and_timeout(hass):
     assert result["type"] is FlowResultType.MENU
 
 
-async def test_mappings_made_with_version_0_2_still_work(hass):
-    entry = await _setup(hass)
-    subentry = next(iter(entry.subentries.values()))
-    hass.config_entries.async_update_subentry(
-        entry,
-        subentry,
-        data={
-            **subentry.data,
-            "mappings": [
-                {
-                    "button": 2,
-                    "action": "short",
-                    "kind": "scene",
-                    "entities": ["scene.seara"],
-                },
-            ],
-        },
+async def test_mappings_made_with_version_0_2_are_migrated(hass):
+    """The "scene" and "script" kinds become "turn on" and keep working."""
+    old = [
+        {"button": 2, "action": "short", "kind": "scene", "entities": ["scene.seara"]},
+        {"button": 2, "action": "hold", "kind": "script", "entities": ["script.x"]},
+        {"button": 3, "action": "short", "kind": "toggle", "entities": ["light.b"]},
+    ]
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Sonoff R5",
+        data={},
+        version=1,
+        minor_version=1,
+        subentries_data=[
+            ConfigSubentryData(
+                data={"device_id": "A1B2C3D4", "model": "R5", "mappings": old},
+                subentry_type="remote",
+                title="R5.2",
+                unique_id="A1B2C3D4",
+            )
+        ],
     )
-    scenes = async_mock_service(hass, "scene", "turn_on")
-    _inject(hass, PROXY_A, _packet(2, 0, 1))
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert len(scenes) == 1
+
+    assert (entry.version, entry.minor_version) == (1, 2)
+    subentry = next(iter(entry.subentries.values()))
+    assert subentry.data["device_id"] == "A1B2C3D4"
+    assert subentry.data["mappings"] == [
+        {**old[0], "kind": "turn_on"},
+        {**old[1], "kind": "turn_on"},
+        old[2],
+    ]
+
+    # Turning on a scene activates it, turning on a script runs it.
+    _named(hass, scene__seara="Evening", script__x="Routine")
+    ons = async_mock_service(hass, "homeassistant", "turn_on")
+    _inject(hass, PROXY_A, _packet(2, 0, 1))
+    _inject(hass, PROXY_A, _packet(2, 2, 2))
+    await hass.async_block_till_done()
+    assert [call.data for call in ons] == [
+        {"entity_id": ["scene.seara"]},
+        {"entity_id": ["script.x"]},
+    ]
     result = await _reconfigure(hass, entry)
-    assert result["menu_options"]["button_2"] == "Button 2 — short: Turn on scene.seara"
+    assert result["menu_options"]["button_2"] == (
+        "Button 2 — short: Turn on Evening; long: Turn on Routine"
+    )
+
+    # Both editors show them as "turn on".
+    result = await _open(hass, result["flow_id"], "button_2")
+    schema = result["data_schema"].schema
+    assert schema["short"].schema({})["kind"] == "turn_on"
+
+    # Nothing is converted twice and nothing else is touched.
+    before = dict(subentry.data)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert dict(next(iter(entry.subentries.values())).data) == before
+
+
+async def test_entry_from_a_newer_minor_version_still_loads(hass):
+    entry = MockConfigEntry(domain=DOMAIN, title="Sonoff R5", data={}, minor_version=3)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.minor_version == 3
 
 
 async def test_device_trigger(hass):
-    await _setup(hass)
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
+    entry = await _setup(hass)
+    device = _device(hass, entry)
     triggers = await device_trigger.async_get_triggers(hass, device.id)
     assert len(triggers) == 18
 
@@ -481,7 +536,7 @@ async def test_panel_is_registered_but_not_in_sidebar(hass):
     )
 
     subentry_id = next(iter(entry.subentries))
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
+    device = _device(hass, entry)
     assert device.configuration_url == f"homeassistant://sonoff-r5?remote={subentry_id}"
 
     result = await _reconfigure(hass, entry)
@@ -678,6 +733,7 @@ async def test_blinds(hass):
 
 async def test_action_must_fit_the_target(hass, hass_ws_client):
     entry = await _setup(hass)
+    _named(hass, light__b="Lamp B", cover__living="Living blinds")
     subentry_id = next(iter(entry.subentries))
     client = await hass_ws_client(hass)
 
@@ -710,7 +766,7 @@ async def test_action_must_fit_the_target(hass, hass_ws_client):
     result = await _reconfigure(hass, entry)
     flow_id = result["flow_id"]
     assert result["menu_options"]["button_1"] == (
-        "Button 1 — short: Brighter light.b; long: Blinds stop cover.living"
+        "Button 1 — short: Brighter Lamp B; long: Blinds stop Living blinds"
     )
     result = await _open(hass, flow_id, "button_2")
     result = await hass.config_entries.subentries.async_configure(
@@ -728,7 +784,7 @@ async def test_action_must_fit_the_target(hass, hass_ws_client):
 
 
 async def test_signal_and_last_seen_sensors(hass):
-    await _setup(hass)
+    entry = await _setup(hass)
     assert hass.states.get("sensor.r5_2_signal").state == "unknown"
     assert hass.states.get("sensor.r5_2_last_seen").state == "unknown"
 
@@ -742,7 +798,7 @@ async def test_signal_and_last_seen_sensors(hass):
     assert hass.states.get("sensor.r5_2_last_seen").state not in ("unknown", "")
 
     # same device as the buttons
-    device = dr.async_get(hass).async_get_device({(DOMAIN, "A1B2C3D4")})
+    device = _device(hass, entry)
     registry = er.async_get(hass)
     entries = er.async_entries_for_device(registry, device.id)
     assert len(entries) == 8
@@ -873,3 +929,424 @@ async def test_s_mate2_simulated(hass, hass_ws_client):
         }
     )
     assert (await client.receive_json())["error"]["code"] == "invalid_button"
+
+
+# ----- fixes of version 0.7.0 -------------------------------------------------
+
+TOGGLE_B1 = [
+    {"button": 1, "action": "short", "kind": "toggle", "entities": ["light.b"]}
+]
+
+
+def _warnings(caplog) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name.startswith("custom_components.sonoff_r5")
+        and record.levelno >= logging.WARNING
+    ]
+
+
+async def test_press_does_not_use_the_deprecated_device_lookup(hass):
+    """DeviceRegistry.async_get_device stops working in Home Assistant 2027.8."""
+    entry = await _setup(hass)
+    device = _device(hass, entry)
+    fired = []
+    hass.bus.async_listen("sonoff_r5_press", lambda event: fired.append(event.data))
+    with patch.object(
+        dr.DeviceRegistry, "async_get_device", side_effect=AssertionError("deprecated")
+    ):
+        _inject(hass, PROXY_A, _packet(6, 1, 1))
+        await hass.async_block_till_done()
+    assert fired == [
+        {
+            "device_id": device.id,
+            "remote_id": "A1B2C3D4",
+            "type": "double",
+            "subtype": "button_6",
+        }
+    ]
+
+
+async def test_press_made_while_unloaded_is_not_replayed(hass):
+    """Home Assistant replays the advertisement it remembers to a new callback."""
+    entry = await _setup(hass, mappings=TOGGLE_B1)
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    seen = _events(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    _inject(hass, PROXY_A, _packet(1, 0, 1))  # nobody is listening
+    await hass.async_block_till_done()
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert toggles == []
+    assert [item for item in seen if item[1] is not None] == []
+
+    _inject(hass, PROXY_A, _packet(1, 0, 2))  # a new press works as usual
+    await hass.async_block_till_done()
+    assert len(toggles) == 1
+
+
+async def test_retransmission_after_a_reload_is_still_a_duplicate(hass):
+    entry = await _setup(hass, mappings=TOGGLE_B1)
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    _inject(hass, PROXY_A, _packet(1, 0, 1))
+    await hass.async_block_till_done()
+    assert len(toggles) == 1
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    _inject(hass, PROXY_B, _packet(1, 0, 1))  # same press, heard late
+    await hass.async_block_till_done()
+    assert len(toggles) == 1
+
+    # A hold that started before the reload is still the same hold after it.
+    clock = 100.0
+    presses = []
+    hass.bus.async_listen("sonoff_r5_press", lambda event: presses.append(event.data))
+    with patch("custom_components.sonoff_r5.hub.monotonic", lambda: clock):
+        _inject(hass, PROXY_A, _packet(2, 2, 10))
+        await hass.async_block_till_done()
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        clock += 0.5
+        _inject(hass, PROXY_A, _packet(2, 2, 11))
+        await hass.async_block_till_done()
+    assert [(press["subtype"], press["type"]) for press in presses] == [
+        ("button_2", "hold")
+    ]
+
+    # Removing the integration forgets it.
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    assert DATA_MEMORY not in hass.data
+
+
+async def test_press_memory_stays_small(hass):
+    """Forged packets with ever new remote IDs must not grow it forever."""
+    await _setup(hass)
+    clock = 0.0
+    with patch("custom_components.sonoff_r5.hub.monotonic", lambda: clock):
+        for number in range(400):
+            _inject(hass, PROXY_A, _packet(1, 2, number % 250, remote=f"{number:08X}"))
+            clock += 2.0
+    memory = hass.data[DATA_MEMORY]
+    assert len(memory.last_hold) <= 66
+    assert len(memory.recent) <= 66
+
+
+async def test_hold_taken_by_the_dialog_does_not_start_repeating(hass):
+    """Identifying a button by holding it must not dim the lights meanwhile."""
+    entry = await _setup(
+        hass,
+        mappings=[
+            {"button": 1, "action": "hold", "kind": "brightness_up",
+             "entities": ["light.b"]},
+        ],
+    )
+    lights = async_mock_service(hass, "light", "turn_on")
+    flow_id = (await _reconfigure(hass, entry))["flow_id"]
+    result = await _open(hass, flow_id, "find")
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    await asyncio.sleep(0)
+
+    clock = 50.0
+    with patch("custom_components.sonoff_r5.hub.monotonic", lambda: clock):
+        for counter in range(1, 5):  # held: a packet every 0.5 s
+            _inject(hass, PROXY_A, _packet(1, 2, counter))
+            clock += 0.5
+            await hass.async_block_till_done()
+        assert lights == []
+        result = await hass.config_entries.subentries.async_configure(flow_id)
+        assert result["step_id"] == "button"
+        assert result["description_placeholders"]["button"] == "1"
+
+        clock += 3.0  # released; the next hold is an ordinary one again
+        _inject(hass, PROXY_A, _packet(1, 2, 20))
+        clock += 0.5
+        _inject(hass, PROXY_A, _packet(1, 2, 21))
+        await hass.async_block_till_done()
+    assert [call.data["brightness_step_pct"] for call in lights] == [10, 5]
+
+
+async def test_dialog_ends_when_its_remote_is_removed(hass):
+    entry = await _setup(hass)
+    subentry_id = next(iter(entry.subentries))
+    at_menu = (await _reconfigure(hass, entry))["flow_id"]
+    at_form = (await _reconfigure(hass, entry))["flow_id"]
+    await _open(hass, at_form, "button_2")
+    waiting = (await _reconfigure(hass, entry))["flow_id"]
+    result = await _open(hass, waiting, "find")
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    await asyncio.sleep(0)
+
+    assert hass.config_entries.async_remove_subentry(entry, subentry_id)
+    await hass.async_block_till_done()
+
+    result = await _open(hass, at_menu, "button_3")
+    assert (result["type"], result["reason"]) == (
+        FlowResultType.ABORT,
+        "remote_removed",
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        at_form,
+        {
+            "short": {"kind": "toggle", "entities": ["light.b"]},
+            "double": NONE,
+            "hold": NONE,
+        },
+    )
+    assert (result["type"], result["reason"]) == (
+        FlowResultType.ABORT,
+        "remote_removed",
+    )
+    result = await hass.config_entries.subentries.async_configure(waiting)
+    assert (result["type"], result["reason"]) == (
+        FlowResultType.ABORT,
+        "remote_removed",
+    )
+
+
+async def test_add_remote_ends_when_the_integration_reloads(hass):
+    """It used to keep waiting on the old hub until the 60 s timeout."""
+    entry = await _setup(hass, with_remote=False)
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "remote"), context={"source": "user"}
+    )
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    await asyncio.sleep(0)
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"])
+    assert (result["type"], result["reason"]) == (
+        FlowResultType.ABORT,
+        "interrupted",
+    )
+
+    # Starting again listens on the new hub.
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "remote"), context={"source": "user"}
+    )
+    await asyncio.sleep(0)
+    _inject(hass, PROXY_A, B2)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"])
+    assert result["step_id"] == "name"
+
+
+async def test_two_find_dialogs_on_one_remote(hass):
+    """The dialog opened last gets the press; the other returns to its menu."""
+    entry = await _setup(hass)
+    first = (await _reconfigure(hass, entry))["flow_id"]
+    second = (await _reconfigure(hass, entry))["flow_id"]
+    await _open(hass, first, "find")
+    await asyncio.sleep(0)
+    await _open(hass, second, "find")
+    for _ in range(3):  # let the first dialog notice that it lost the remote
+        await asyncio.sleep(0)
+
+    result = await hass.config_entries.subentries.async_configure(first)
+    assert result["type"] is FlowResultType.MENU
+
+    seen = _events(hass)
+    _inject(hass, PROXY_A, _packet(5, 0, 1))
+    await hass.async_block_till_done()
+    assert seen == []  # still taken by the second dialog
+    result = await hass.config_entries.subentries.async_configure(second)
+    assert result["step_id"] == "button"
+    assert result["description_placeholders"]["button"] == "5"
+
+    _inject(hass, PROXY_A, _packet(5, 0, 2))  # no capture is left behind
+    await hass.async_block_till_done()
+    assert seen == [("event.r5_2_button_5", "short")]
+
+
+async def test_unknown_action_is_skipped(hass, caplog):
+    """Data written by a newer version must not break the other buttons."""
+    await _setup(
+        hass,
+        mappings=[
+            {"button": 1, "action": "short", "kind": "explode",
+             "entities": ["light.b"]},
+            *TOGGLE_B1,
+        ],
+    )
+    _named(hass, light__b="Lamp B")
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    _inject(hass, PROXY_A, _packet(1, 0, 1))
+    _inject(hass, PROXY_A, _packet(1, 0, 2))
+    await hass.async_block_till_done()
+    assert len(toggles) == 2
+    assert len([text for text in _warnings(caplog) if "'explode'" in text]) == 1
+    assert "Traceback" not in caplog.text
+
+
+async def test_missing_target_is_shown_and_logged(hass, caplog):
+    entry = await _setup(hass, mappings=TOGGLE_B1)
+    async_mock_service(hass, "homeassistant", "toggle")
+    result = await _reconfigure(hass, entry)
+    assert result["menu_options"]["button_1"] == (
+        "Button 1 — short: Toggle light.b (missing)"
+    )
+
+    _inject(hass, PROXY_A, _packet(1, 0, 1))
+    _inject(hass, PROXY_A, _packet(1, 0, 2))
+    await hass.async_block_till_done()
+    warnings = [text for text in _warnings(caplog) if "light.b" in text]
+    assert len(warnings) == 1  # said once, with the place to fix it
+    assert "Button 1 (short) of remote R5.2" in warnings[0]
+
+
+async def test_renamed_entity_is_followed(hass):
+    entry = await _setup(hass)
+    registry = er.async_get(hass)
+    lamp = registry.async_get_or_create("light", "test", "1", suggested_object_id="old")
+    other = registry.async_get_or_create("light", "test", "2", suggested_object_id="x")
+    await _set(
+        hass,
+        entry,
+        [
+            {"button": 1, "action": "short", "kind": "toggle",
+             "entities": [lamp.entity_id, other.entity_id]},
+            {"button": 2, "action": "hold", "kind": "turn_off",
+             "entities": [other.entity_id]},
+        ],
+    )
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+
+    registry.async_update_entity(lamp.entity_id, new_entity_id="light.new")
+    await hass.async_block_till_done()
+    mappings = next(iter(entry.subentries.values())).data["mappings"]
+    assert [item["entities"] for item in mappings] == [
+        ["light.new", "light.x"],
+        ["light.x"],
+    ]
+    assert hass.states.get("event.r5_2_button_1") is not None  # no reload needed
+    _inject(hass, PROXY_A, _packet(1, 0, 1))
+    await hass.async_block_till_done()
+    assert toggles[0].data == {"entity_id": ["light.new", "light.x"]}
+
+
+async def test_garage_doors_and_gates_are_not_offered(hass, hass_ws_client):
+    """The protocol has no authentication: a forged press must not open them."""
+    entry = await _setup(
+        hass,
+        mappings=[
+            # chosen with an earlier version: keeps working and may stay
+            {"button": 3, "action": "short", "kind": "cover_open",
+             "entities": ["cover.garage"]},
+        ],
+    )
+    subentry_id = next(iter(entry.subentries))
+    hass.states.async_set("cover.garage", "closed", {"device_class": "garage"})
+    hass.states.async_set("cover.front_door", "closed", {"device_class": "door"})
+    hass.states.async_set("cover.living", "open", {"device_class": "blind"})
+    hass.states.async_set("cover.plain", "open")
+    # known to the registry only, for example while its integration is down
+    er.async_get(hass).async_get_or_create(
+        "cover", "test", "g", suggested_object_id="gate", original_device_class="gate"
+    )
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": "sonoff_r5/remotes"})
+    result = (await client.receive_json())["result"]
+    assert result["barrier_cover_classes"] == ["garage", "gate", "door"]
+
+    async def set_button(button, entities, kind="cover_open"):
+        await client.send_json_auto_id(
+            {
+                "type": "sonoff_r5/set_button",
+                "subentry_id": subentry_id,
+                "button": button,
+                "actions": {"double": {"kind": kind, "entities": entities}},
+            }
+        )
+        return await client.receive_json()
+
+    for barrier in ("cover.garage", "cover.front_door", "cover.gate"):
+        for kind in ("cover_open", "cover_close", "cover_stop"):
+            msg = await set_button(4, ["cover.living", barrier], kind)
+            assert msg["error"]["code"] == "barrier_cover", (barrier, kind)
+    assert (await set_button(4, ["cover.living", "cover.plain"]))["success"]
+
+    # The one that was already on button 3 can stay there, nowhere else.
+    msg = await set_button(3, ["cover.garage", "cover.living"], "cover_close")
+    assert msg["success"]
+    assert [item["entities"] for item in msg["result"]["mappings"]][0] == [
+        "cover.garage",
+        "cover.living",
+    ]
+    opened = async_mock_service(hass, "cover", "close_cover")
+    _inject(hass, PROXY_A, _packet(3, 1, 1))
+    await hass.async_block_till_done()
+    assert len(opened) == 1
+
+    # the list dialog applies the same rule
+    flow_id = (await _reconfigure(hass, entry))["flow_id"]
+    await _open(hass, flow_id, "button_5")
+    result = await hass.config_entries.subentries.async_configure(
+        flow_id,
+        {
+            "short": {"kind": "cover_open", "entities": ["cover.garage"]},
+            "double": NONE,
+            "hold": NONE,
+        },
+    )
+    assert result["errors"] == {"base": "barrier_cover"}
+
+
+async def test_websocket_button_must_be_a_number(hass, hass_ws_client):
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+    for button in (True, 2.0, "2", 0, 7):
+        await client.send_json_auto_id(
+            {
+                "type": "sonoff_r5/set_button",
+                "subentry_id": next(iter(entry.subentries)),
+                "button": button,
+                "actions": {},
+            }
+        )
+        msg = await client.receive_json()
+        assert msg["error"]["code"] == "invalid_format", button
+
+
+async def test_editor_commands_need_admin(hass, hass_ws_client, hass_admin_user):
+    entry = await _setup(hass)
+    subentry_id = next(iter(entry.subentries))
+    hass_admin_user.groups = []
+    client = await hass_ws_client(hass)
+    for command in (
+        {"type": "sonoff_r5/set_button", "subentry_id": subentry_id, "button": 1,
+         "actions": {}},
+        {"type": "sonoff_r5/copy", "from_subentry_id": subentry_id,
+         "to_subentry_id": subentry_id},
+    ):
+        await client.send_json_auto_id(command)
+        assert (await client.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_editor_is_told_when_the_integration_is_not_loaded(
+    hass, hass_ws_client
+):
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "sonoff_r5/remotes"})
+    result = (await client.receive_json())["result"]
+    assert result["loaded"] is True
+    assert len(result["remotes"]) == 1
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await client.send_json_auto_id({"type": "sonoff_r5/remotes"})
+    result = (await client.receive_json())["result"]
+    assert result["loaded"] is False
+    assert result["remotes"] == []
+
+
+async def test_panel_stays_when_unloading_fails(hass):
+    entry = await _setup(hass)
+    with patch.object(
+        hass.config_entries, "async_unload_platforms", return_value=False
+    ):
+        assert not await hass.config_entries.async_unload(entry.entry_id)
+    assert frontend.async_panel_exists(hass, "sonoff-r5")
