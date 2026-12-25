@@ -32,7 +32,7 @@ Button presses are received through the Bluetooth adapters and proxies that
 Home Assistant already has (for example ESPHome Bluetooth proxies). No code on
 the ESP, no MQTT, no eWeLink gateway.
 
-> Status: early test version, tested on real R5 remotes with ESPHome proxies.
+> Status: tested on real R5 remotes with ESPHome proxies and Home Assistant 2026.12.
 > S-MATE2 is supported and covered by simulated tests, but has not been tried on a
 > real device.
 
@@ -45,9 +45,12 @@ the ESP, no MQTT, no eWeLink gateway.
 
 ## Installation
 
-**HACS:** use the *Open this repository in HACS* button above, or HACS → menu
-→ Custom repositories → add `https://github.com/roabiss/ha-sonoff-r5` as
+**Marketplace (Home Assistant 2026.11 and newer):** Settings → Marketplace →
+add `https://github.com/roabiss/ha-sonoff-r5` as a custom repository of type
 *Integration*. Install “Sonoff R5”, then restart Home Assistant.
+
+**HACS (older versions):** use the *Open this repository in HACS* button above,
+or HACS → menu → Custom repositories → add the same address as *Integration*.
 
 **Manual:** copy `custom_components/sonoff_r5` into the `custom_components`
 folder of your Home Assistant configuration, then restart.
@@ -149,7 +152,7 @@ fără MQTT, fără gateway eWeLink.
 - Senzori de semnal și de ultimă recepție, ca să verifici că un proxy aude bine fiecare telecomandă
 - Română și engleză
 
-> Stadiu: versiune de test timpurie, testată pe telecomenzi R5 reale cu proxy-uri ESPHome.
+> Stadiu: testată pe telecomenzi R5 reale, cu proxy-uri ESPHome și Home Assistant 2026.12.
 > S-MATE2 este suportat și acoperit de teste simulate, dar nu a fost încercat pe un
 > dispozitiv real.
 
@@ -162,9 +165,12 @@ fără MQTT, fără gateway eWeLink.
 
 ## Instalare
 
-**HACS:** HACS → meniu → Custom repositories → adaugă
-`https://github.com/roabiss/ha-sonoff-r5` ca *Integration* → instalează
-„Sonoff R5” → repornește Home Assistant.
+**Marketplace (Home Assistant 2026.11 sau mai nou):** Setări → Marketplace →
+adaugă `https://github.com/roabiss/ha-sonoff-r5` ca repository personalizat de
+tip *Integration* → instalează „Sonoff R5” → repornește Home Assistant.
+
+**HACS (versiuni mai vechi):** HACS → meniu → Custom repositories → adaugă
+aceeași adresă ca *Integration*.
 
 **Manual:** copiază `custom_components/sonoff_r5` în folderul
 `custom_components` din configurația Home Assistant, apoi repornește.
