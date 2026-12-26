@@ -1,13 +1,28 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Sonoff R5",
         "description": "Adaugă suport pentru telecomenzile Bluetooth Sonoff R5 și S-MATE2, recepționate prin adaptoarele și proxy-urile Bluetooth din Home Assistant.\n\nDupă acest pas, adaugă fiecare telecomandă cu **Adaugă telecomandă**."
+      },
+      "bluetooth_confirm": {
+        "title": "Telecomandă Sonoff găsită",
+        "description": "Home Assistant a auzit o telecomandă {model} cu identificatorul `{device_id}`.\n\nDă-i un nume ca să adaugi integrarea Sonoff R5 împreună cu această telecomandă. Ce fac butoanele stabilești după aceea, în editorul vizual. Alte telecomenzi se adaugă cu **Adaugă telecomandă**, din pagina integrării.",
+        "data": {
+          "name": "Nume"
+        }
+      },
+      "bluetooth_confirm_plain": {
+        "title": "Telecomandă Sonoff găsită",
+        "description": "Home Assistant a auzit o telecomandă Sonoff, dar adaptorul Bluetooth care a auzit-o nu furnizează pachetele brute, așa că telecomanda nu a putut fi identificată.\n\nPoți adăuga integrarea și apoi telecomanda cu **Adaugă telecomandă**; pentru asta e nevoie, în raza ei, de un proxy Bluetooth care transmite pachetele brute (proxy-urile ESPHome o fac)."
       }
     },
     "abort": {
-      "no_scanners": "Nu există niciun adaptor sau proxy Bluetooth în Home Assistant."
+      "no_scanners": "Nu există niciun adaptor sau proxy Bluetooth în Home Assistant.",
+      "already_configured": "Integrarea este deja configurată.",
+      "already_in_progress": "Configurarea este deja în curs.",
+      "not_supported": "Acest dispozitiv nu este o telecomandă Sonoff suportată."
     }
   },
   "config_subentries": {
@@ -151,6 +166,12 @@
       "last_seen": {
         "name": "Ultima recepție"
       }
+    }
+  },
+  "issues": {
+    "no_raw_advertisements": {
+      "title": "Sonoff R5: apăsările nu pot fi decodate",
+      "description": "O telecomandă a fost auzită de {scanners}, dar acest adaptor Bluetooth nu furnizează pachetele brute, iar de la pornirea Home Assistant niciun alt adaptor sau proxy nu a livrat vreunul. Fără pachetele brute, apăsările nu pot fi decodate.\n\nPune un proxy Bluetooth ESPHome în raza telecomenzii; proxy-urile ESPHome transmit pachetele brute. Mesajul dispare imediat ce este decodată o apăsare."
     }
   }
 }

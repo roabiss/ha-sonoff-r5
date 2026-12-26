@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 import logging
@@ -18,7 +19,11 @@ from homeassistant.components.bluetooth import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
@@ -31,6 +36,7 @@ from .const import (
     DOMAIN,
     EVENT_PRESS,
     HOLD_REPEAT_WINDOW,
+    ISSUE_NO_RAW,
     KIND_SERVICES,
     REPEAT_KINDS,
     SUBENTRY_REMOTE,
@@ -44,6 +50,9 @@ PressListener = Callable[[ButtonPress, BluetoothServiceInfoBleak], None]
 
 # Above this many remembered presses the expired ones are dropped.
 _PURGE_SIZE = 64
+
+# How many received packets are kept for the diagnostics download.
+_RECENT_PACKETS = 20
 
 
 @dataclass(slots=True)
@@ -84,6 +93,22 @@ class R5Hub:
         self._captured_holds: set[tuple[str, int]] = set()
         self._memory = hass.data.setdefault(DATA_MEMORY, PressMemory())
         self._sources_without_raw: set[str] = set()
+        # Whether any scanner delivered a raw advertisement since the start.
+        self._raw_seen = False
+        # For the diagnostics download.
+        self.counters: dict[str, int] = dict.fromkeys(
+            (
+                "received",
+                "no_raw",
+                "ignored",
+                "duplicates",
+                "hold_repeats",
+                "presses",
+                "unconfigured",
+            ),
+            0,
+        )
+        self.recent: deque[dict[str, Any]] = deque(maxlen=_RECENT_PACKETS)
         self._warned: set[str] = set()
         self._cancel: list[CALLBACK_TYPE] = []
 
@@ -113,6 +138,7 @@ class R5Hub:
         for cancel in self._cancel:
             cancel()
         self._cancel = []
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_NO_RAW)
         for future in (*self._captures.values(), *self._waiters):
             future.cancel()
         self._captures.clear()
@@ -170,8 +196,11 @@ class R5Hub:
         self, service_info: BluetoothServiceInfoBleak, change: BluetoothChange
     ) -> None:
         """Handle an advertisement from any scanner."""
+        self.counters["received"] += 1
         raw = service_info.raw
         if raw is None:
+            self.counters["no_raw"] += 1
+            self._remember(service_info, "NO-RAW")
             if service_info.source not in self._sources_without_raw:
                 self._sources_without_raw.add(service_info.source)
                 _LOGGER.warning(
@@ -179,11 +208,20 @@ class R5Hub:
                     "heard only by it cannot be decoded",
                     service_info.source,
                 )
+                if not self._raw_seen:
+                    # Nothing could be decoded so far: tell the user why.
+                    self._async_raise_no_raw_issue()
             self._async_clear_history()
             return
 
+        if not self._raw_seen:
+            self._raw_seen = True
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_NO_RAW)
+
         press = parse(raw)
         if press is None:
+            self.counters["ignored"] += 1
+            self._remember(service_info, "IGNORED")
             _LOGGER.debug(
                 "Ignored advertisement from %s: %s", service_info.source, raw.hex()
             )
@@ -226,6 +264,8 @@ class R5Hub:
                 dec.hex() if dec else None,
             )
 
+        self._remember(service_info, verdict, press)
+
         # Every remote shares one address, so Home Assistant sees them as a
         # single device: it merges their service UUIDs and prefers one
         # scanner. Clearing the history after each packet makes the next
@@ -233,8 +273,10 @@ class R5Hub:
         self._async_clear_history()
 
         if verdict == "DUPLICATE":
+            self.counters["duplicates"] += 1
             return
         if verdict == "HOLD-REPEAT":
+            self.counters["hold_repeats"] += 1
             # Still holding: only actions that continue while held run again,
             # and not for a hold whose first packet went to the dialog.
             if (
@@ -244,6 +286,9 @@ class R5Hub:
                 self._async_run_mappings(press, repeat=True)
             return
 
+        self.counters["presses"] += 1
+        if press.device_id not in self.configured_ids():
+            self.counters["unconfigured"] += 1
         self._captured_holds.discard(button_key)
         capture = self._captures.pop(press.device_id, None)
         if capture is not None and not capture.done():
@@ -371,6 +416,67 @@ class R5Hub:
                     ),
                 },
             )
+
+    def configured_ids(self) -> set[str]:
+        """Return the IDs of the remotes that were added."""
+        return {
+            sub.unique_id
+            for sub in self._entry.subentries.values()
+            if sub.subentry_type == SUBENTRY_REMOTE and sub.unique_id
+        }
+
+    @property
+    def sources_without_raw(self) -> set[str]:
+        """Return the scanners that sent an advertisement without raw data."""
+        return set(self._sources_without_raw)
+
+    def scanner_name(self, source: str) -> str:
+        """Return the name of a scanner, or its address if it has none."""
+        scanner = bluetooth.async_scanner_by_source(self.hass, source)
+        return getattr(scanner, "name", None) or source
+
+    def _remember(
+        self,
+        service_info: BluetoothServiceInfoBleak,
+        verdict: str,
+        press: ButtonPress | None = None,
+    ) -> None:
+        """Keep a received packet for the diagnostics download."""
+        raw = service_info.raw
+        item: dict[str, Any] = {
+            "time": monotonic(),
+            "verdict": verdict,
+            "source": service_info.source,
+            "rssi": service_info.rssi,
+            "raw": raw.hex() if raw else None,
+        }
+        if press is not None:
+            item.update(
+                remote=press.device_id,
+                model=press.model,
+                button=press.button,
+                action=press.action,
+                sequence=press.sequence,
+            )
+        self.recent.append(item)
+
+    @callback
+    def _async_raise_no_raw_issue(self) -> None:
+        """Explain in Repairs why no press can be decoded."""
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            ISSUE_NO_RAW,
+            is_fixable=False,
+            is_persistent=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_NO_RAW,
+            translation_placeholders={
+                "scanners": ", ".join(
+                    sorted(self.scanner_name(s) for s in self._sources_without_raw)
+                )
+            },
+        )
 
     @callback
     def _async_clear_history(self) -> None:
