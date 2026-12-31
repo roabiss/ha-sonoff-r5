@@ -1,6 +1,12 @@
 {
   "domain": "sonoff_r5",
   "name": "Sonoff R5",
+  "bluetooth": [
+    {
+      "connectable": false,
+      "service_uuid": "1beeffff-0000-1000-8000-00805f9b34fb"
+    }
+  ],
   "categories": [
     "buttons_remotes"
   ],
@@ -20,5 +26,5 @@
   "issue_tracker": "https://github.com/roabiss/ha-sonoff-r5/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.7.0"
+  "version": "0.8.0"
 }

@@ -1,13 +1,28 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Sonoff R5",
         "description": "Adds support for Sonoff R5 and S-MATE2 Bluetooth remotes, received through the Bluetooth adapters and proxies of Home Assistant.\n\nAfter this step, add each remote with **Add remote**."
+      },
+      "bluetooth_confirm": {
+        "title": "Sonoff remote found",
+        "description": "Home Assistant heard a {model} remote with ID `{device_id}`.\n\nGive it a name to add the Sonoff R5 integration together with this remote. You set what its buttons do afterwards, in the visual editor. Further remotes are added with **Add remote** on the integration page.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "bluetooth_confirm_plain": {
+        "title": "Sonoff remote found",
+        "description": "Home Assistant heard a Sonoff remote, but the Bluetooth adapter that heard it does not provide raw advertisements, so the remote could not be identified.\n\nYou can add the integration and then add the remote with **Add remote**; that needs a Bluetooth proxy that forwards raw advertisements (ESPHome proxies do) within range."
       }
     },
     "abort": {
-      "no_scanners": "No Bluetooth adapter or proxy is available in Home Assistant."
+      "no_scanners": "No Bluetooth adapter or proxy is available in Home Assistant.",
+      "already_configured": "The integration is already set up.",
+      "already_in_progress": "Setup is already in progress.",
+      "not_supported": "This device is not a supported Sonoff remote."
     }
   },
   "config_subentries": {
@@ -151,6 +166,12 @@
       "last_seen": {
         "name": "Last seen"
       }
+    }
+  },
+  "issues": {
+    "no_raw_advertisements": {
+      "title": "Sonoff R5: button presses cannot be decoded",
+      "description": "A remote was heard by {scanners}, but this Bluetooth adapter does not provide raw advertisements, and no other adapter or proxy has delivered one since Home Assistant started. Without raw advertisements the presses cannot be decoded.\n\nPlace an ESPHome Bluetooth proxy within range of the remote; ESPHome proxies forward raw advertisements. This message disappears as soon as a press is decoded."
     }
   }
 }

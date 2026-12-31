@@ -1,7 +1,9 @@
 """End-to-end tests inside a real Home Assistant core."""
 
 import asyncio
+import json
 import logging
+from pathlib import Path
 import time
 from unittest.mock import patch
 
@@ -17,11 +19,15 @@ from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
 from custom_components.sonoff_r5 import device_trigger
-from custom_components.sonoff_r5.const import DOMAIN
+from custom_components.sonoff_r5.const import DOMAIN, ISSUE_NO_RAW
+from custom_components.sonoff_r5.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 from custom_components.sonoff_r5.hub import DATA_MEMORY
 from custom_components.sonoff_r5.protocol import ADDRESS
 
@@ -35,8 +41,14 @@ PROXY_B = "AA:AA:AA:AA:AA:02"
 pytestmark = pytest.mark.usefixtures("enable_bluetooth")
 
 
-def _inject(hass, source: str, raw_hex: str, rssi: int = -70) -> None:
-    """Feed one advertisement into the Bluetooth manager, uuids like a proxy."""
+def _inject(
+    hass, source: str, raw_hex: str, rssi: int = -70, with_raw: bool = True
+) -> None:
+    """Feed one advertisement into the Bluetooth manager, uuids like a proxy.
+
+    With ``with_raw=False`` it arrives as from an adapter that only gives the
+    parsed fields, not the raw bytes.
+    """
     raw = bytes.fromhex(raw_hex)
     payload = raw[5:29]
     uuids = [
@@ -66,7 +78,7 @@ def _inject(hass, source: str, raw_hex: str, rssi: int = -70) -> None:
             connectable=False,
             time=time.monotonic(),
             tx_power=None,
-            raw=raw,
+            raw=raw if with_raw else None,
         )
     )
 
@@ -1350,3 +1362,180 @@ async def test_panel_stays_when_unloading_fails(hass):
     ):
         assert not await hass.config_entries.async_unload(entry.entry_id)
     assert frontend.async_panel_exists(hass, "sonoff-r5")
+
+
+async def test_diagnostics_show_what_was_received_without_the_remote_ids(hass):
+    entry = await _setup(hass)
+    _inject(hass, PROXY_A, B4_FIRST, rssi=-60)
+    _inject(hass, PROXY_B, B4_FIRST, rssi=-80)  # the same press, other proxy
+    _inject(hass, PROXY_A, "0201021b05ffff0000")  # not a press
+    _inject(hass, PROXY_A, B2, with_raw=False)
+    await hass.async_block_till_done()
+
+    data = await async_get_config_entry_diagnostics(hass, entry)
+    manifest = json.loads(
+        (Path(__file__).parent.parent / "custom_components" / DOMAIN / "manifest.json")
+        .read_text()
+    )
+    assert data["version"] == manifest["version"]
+    assert data["counters"] == {
+        "received": 4,
+        "no_raw": 1,
+        "ignored": 1,
+        "duplicates": 1,
+        "hold_repeats": 0,
+        "presses": 1,
+        "unconfigured": 0,
+    }
+    assert data["remotes"] == [
+        {"name": "R5.2", "model": "R5", "id": "****C3D4", "mappings": []}
+    ]
+    assert data["scanners_without_raw"] == [PROXY_A]
+    verdicts = [item["verdict"] for item in data["recent_packets"]]
+    assert verdicts == ["PRESS", "DUPLICATE", "IGNORED", "NO-RAW"]
+    press = data["recent_packets"][0]
+    assert press["button"] == 4 and press["action"] == "short"
+    assert press["source"] == PROXY_A and press["rssi"] == -60
+    assert press["configured"] is True
+    assert press["raw"] == B4_FIRST.replace("a1b2c3d4", "xxxxc3d4")
+    assert data["recent_packets"][3]["raw"] is None
+    # A diagnostics file gets shared: the full remote ID must not be in it.
+    assert "a1b2c3d4" not in str(data).lower()
+
+
+async def test_diagnostics_hide_the_id_of_a_remote_that_was_not_added(hass):
+    entry = await _setup(hass, with_remote=False)
+    _inject(hass, PROXY_A, B2)
+    await hass.async_block_till_done()
+
+    data = await async_get_config_entry_diagnostics(hass, entry)
+    assert data["counters"]["presses"] == 1
+    assert data["counters"]["unconfigured"] == 1
+    assert data["recent_packets"][0]["configured"] is False
+    assert "a1b2c3d4" not in str(data).lower()
+
+
+async def test_repair_issue_while_no_scanner_gives_raw_advertisements(hass):
+    entry = await _setup(hass)
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, ISSUE_NO_RAW) is None
+
+    _inject(hass, PROXY_A, B2, with_raw=False)
+    await hass.async_block_till_done()
+    issue = issues.async_get_issue(DOMAIN, ISSUE_NO_RAW)
+    assert issue is not None
+    assert issue.translation_placeholders == {"scanners": PROXY_A}
+    assert issue.is_fixable is False
+
+    # A proxy that does give raw data hears the remote: nothing to repair.
+    _inject(hass, PROXY_B, B2)
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, ISSUE_NO_RAW) is None
+
+    # From now on a scanner without raw data is only a line in the log:
+    # the remotes do work through the other one.
+    _inject(hass, "AA:AA:AA:AA:AA:03", B4_FIRST, with_raw=False)
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, ISSUE_NO_RAW) is None
+    assert entry.runtime_data.counters["no_raw"] == 2
+
+
+async def test_repair_issue_is_removed_with_the_integration(hass):
+    entry = await _setup(hass)
+    _inject(hass, PROXY_A, B2, with_raw=False)
+    await hass.async_block_till_done()
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, ISSUE_NO_RAW) is not None
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert issues.async_get_issue(DOMAIN, ISSUE_NO_RAW) is None
+
+
+def _discovery_flows(hass) -> list:
+    return [
+        flow
+        for flow in hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+        if flow["context"]["source"] == "bluetooth"
+    ]
+
+
+async def _discovered(hass) -> None:
+    """Wait for the discovery flows, which start as background tasks."""
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_remote_is_discovered_and_added_with_the_integration(hass):
+    _inject(hass, PROXY_A, B2)
+    await _discovered(hass)
+
+    flows = _discovery_flows(hass)
+    assert len(flows) == 1
+    assert flows[0]["step_id"] == "bluetooth_confirm"
+    assert flows[0]["context"]["title_placeholders"] == {"name": "R5"}
+
+    # More presses, also of another button, do not open a second card.
+    _inject(hass, PROXY_B, B4_FIRST)
+    await _discovered(hass)
+    assert len(_discovery_flows(hass)) == 1
+
+    result = await hass.config_entries.flow.async_configure(
+        flows[0]["flow_id"], {"name": " Hall "}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    (subentry,) = entry.subentries.values()
+    assert subentry.title == "Hall"
+    assert subentry.unique_id == "A1B2C3D4"
+    assert subentry.data == {"device_id": "A1B2C3D4", "model": "R5", "mappings": []}
+    assert hass.states.get("event.hall_button_1") is not None
+
+    # The remote works at once.
+    _inject(hass, PROXY_A, B4_SECOND)
+    await hass.async_block_till_done()
+    assert hass.states.get("event.hall_button_4").attributes["event_type"] == "short"
+
+
+async def test_discovery_without_raw_data_offers_the_integration_only(hass):
+    _inject(hass, PROXY_A, B2, with_raw=False)
+    await _discovered(hass)
+
+    (flow,) = _discovery_flows(hass)
+    assert flow["step_id"] == "bluetooth_confirm_plain"
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    assert not entry.subentries
+
+
+async def test_no_discovery_once_the_integration_exists(hass):
+    await _setup(hass, with_remote=False)
+    _inject(hass, PROXY_A, B2)
+    await _discovered(hass)
+    assert _discovery_flows(hass) == []
+
+
+async def test_adding_by_hand_replaces_an_ignored_discovery(hass):
+    _inject(hass, PROXY_A, B2)
+    await _discovered(hass)
+    (flow,) = _discovery_flows(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "ignore"},
+        data={"unique_id": flow["context"]["unique_id"], "title": "Sonoff R5"},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert _discovery_flows(hass) == []
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    assert entry.source == "user"

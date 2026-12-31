@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0
+
+Restart Home Assistant after updating.
+
+Added
+
+- Discovery: while the integration is not set up yet, pressing a button on a remote makes Home Assistant offer it under “Discovered”; confirming adds the integration together with that remote. Further remotes are added with “Add remote”, as before
+- Diagnostics download (integration page → three-dot menu): remotes, Bluetooth scanners, counters and the last 20 received packets. Remote IDs are shortened in the file
+- A Repairs message when a remote is heard only by Bluetooth adapters that do not provide raw advertisements, so nothing can be decoded; it disappears when the first press is decoded
+
+Documentation
+
+- README: the brightness steps (10% per press, 5% while held) and a note that the code was written with the help of an AI assistant
+
 ## 0.7.0
 
 Requires Home Assistant 2026.8 or newer (was 2026.2). Restart Home Assistant after updating.

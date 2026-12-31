@@ -19,10 +19,12 @@
 - No MQTT, no eWeLink gateway, no code on the ESP, no YAML
 - A visual editor: click a button on the picture of the remote and choose what it does
 - Short, double and long press on each of the 6 buttons: 18 actions per remote
-- Toggle, turn on, turn off, scenes and scripts, brightness up and down (continuous while you hold the button), blinds up, down and stop
+- Toggle, turn on, turn off, scenes and scripts, brightness up and down (10% per press, continuous in 5% steps while you hold the button), blinds up, down and stop
 - Several proxies and several remotes at once; each press is handled once
 - Event entities and device triggers for your own automations
 - Signal strength and last-seen sensors, to check that a proxy hears each remote well
+- Discovery: press a button and Home Assistant offers to add the remote
+- A diagnostics download and a Repairs message when no adapter can decode the remotes
 - English and Romanian
 
 Custom integration for the Sonoff **R5** (6 buttons) and **S-MATE2** (3 buttons)
@@ -57,10 +59,15 @@ folder of your Home Assistant configuration, then restart.
 
 ## Setup
 
-1. Settings → Devices & services → Add integration → **Sonoff R5**.
-2. On the integration page press **Add remote**, then press any button on the
-   remote. Give it a name.
-3. Repeat step 2 for each remote.
+1. Press any button on a remote. Under Settings → Devices & services the
+   remote appears as discovered: choose **Add** and give it a name. (Or add
+   the integration by hand: Add integration → **Sonoff R5**.)
+2. For every further remote: on the integration page press **Add remote**,
+   then press any button on it. Give it a name.
+
+Discovery only offers the first remote, while the integration is not set up
+yet; all remotes share one Bluetooth address, so Home Assistant sees them as
+one device.
 
 ## Setting what the buttons do, without YAML
 
@@ -114,6 +121,17 @@ then disable it; the downloaded log contains one line per received packet
 (`PRESS` / `DUPLICATE` / `HOLD-REPEAT`, remote id, button, action, proxy,
 RSSI). `HOLD-REPEAT` is a further packet of a button that is still held.
 
+For a bug report, also attach the diagnostics: on the integration page, the
+three-dot menu → **Download diagnostics**. The file lists your remotes and
+proxies, counters (received, duplicates, not decodable…) and the last 20
+packets. Remote IDs are shortened in it, because whoever knows the full ID of
+a remote can imitate it.
+
+If a remote is only heard by a Bluetooth adapter that does not provide raw
+advertisements, its presses cannot be decoded. As long as no adapter or proxy
+has delivered a raw advertisement, Home Assistant shows this under
+**Repairs**; the message disappears when the first press is decoded.
+
 ## Credits, license, disclaimer
 
 - The eWeLink-Remote protocol (field layout and decryption) was documented by
@@ -122,6 +140,8 @@ RSSI). `HOLD-REPEAT` is a further packet of a button that is still held.
   [ESPHome Devices: Sonoff BLE](https://devices.esphome.io/devices/sonoff-ble/).
   The decoder here is an independent implementation. Full list of sources and
   their licenses: [NOTICE.md](NOTICE.md).
+- The code was written with the help of an AI coding assistant (Claude) and
+  tested by the author on real R5 remotes with ESPHome Bluetooth proxies.
 - License: [MIT](LICENSE). Provided as is, without warranty.
 - SONOFF and eWeLink are trademarks of their owners. This project is
   independent and unofficial.
@@ -146,10 +166,12 @@ fără MQTT, fără gateway eWeLink.
 - Fără MQTT, fără gateway eWeLink, fără cod pe ESP, fără YAML
 - Editor vizual: apeși un buton pe desenul telecomenzii și alegi ce face
 - Apăsare scurtă, dublă și lungă pe fiecare dintre cele 6 butoane: 18 acțiuni pe telecomandă
-- Comută, pornește, oprește, scene și scripturi, luminozitate în sus și în jos (continuu cât ții butonul), jaluzele sus, jos și stop
+- Comută, pornește, oprește, scene și scripturi, luminozitate în sus și în jos (10% la o apăsare, continuu în pași de 5% cât ții butonul), jaluzele sus, jos și stop
 - Mai multe proxy-uri și mai multe telecomenzi simultan; fiecare apăsare e tratată o singură dată
 - Entități eveniment și declanșatoare de dispozitiv pentru automatizările tale
 - Senzori de semnal și de ultimă recepție, ca să verifici că un proxy aude bine fiecare telecomandă
+- Descoperire: apeși un buton și Home Assistant îți propune să adaugi telecomanda
+- Descărcare de diagnostic și mesaj în Reparații când niciun adaptor nu poate decoda telecomenzile
 - Română și engleză
 
 > Stadiu: testată pe telecomenzi R5 reale, cu proxy-uri ESPHome și Home Assistant 2026.12.
@@ -177,10 +199,15 @@ aceeași adresă ca *Integration*.
 
 ## Configurare
 
-1. Setări → Dispozitive și servicii → Adaugă integrare → **Sonoff R5**.
-2. În pagina integrării apasă **Adaugă telecomandă**, apoi apasă orice buton
-   de pe telecomandă. Dă-i un nume.
-3. Repetă pasul 2 pentru fiecare telecomandă.
+1. Apasă orice buton de pe o telecomandă. În Setări → Dispozitive și servicii
+   telecomanda apare la „Descoperite”: alege **Adaugă** și dă-i un nume. (Sau
+   adaugă integrarea de mână: Adaugă integrare → **Sonoff R5**.)
+2. Pentru fiecare telecomandă următoare: în pagina integrării apasă **Adaugă
+   telecomandă**, apoi apasă orice buton de pe ea. Dă-i un nume.
+
+Descoperirea propune doar prima telecomandă, cât timp integrarea nu este încă
+adăugată; toate telecomenzile au aceeași adresă Bluetooth, așa că Home
+Assistant le vede ca pe un singur dispozitiv.
 
 ## Ce fac butoanele, fără YAML
 
@@ -221,6 +248,17 @@ fiecare pachet primit (`PRESS` / `DUPLICATE` / `HOLD-REPEAT`, identificator,
 buton, acțiune, proxy, RSSI). `HOLD-REPEAT` este încă un pachet al unui buton
 ținut apăsat.
 
+La un raport de eroare atașează și diagnosticul: în pagina integrării, meniul
+cu trei puncte → **Descarcă diagnosticele**. Fișierul conține telecomenzile și
+proxy-urile tale, contoare (primite, duplicate, nedecodabile…) și ultimele 20
+de pachete. Identificatorii telecomenzilor apar prescurtat, pentru că cine
+știe identificatorul complet al unei telecomenzi o poate imita.
+
+Dacă o telecomandă este auzită doar de un adaptor Bluetooth care nu furnizează
+pachetele brute, apăsările ei nu pot fi decodate. Cât timp niciun adaptor sau
+proxy nu a livrat un pachet brut, Home Assistant arată asta la **Reparații**;
+mesajul dispare la prima apăsare decodată.
+
 ## Surse, licență, limitări
 
 - Protocolul eWeLink-Remote (structura pachetului și decriptarea) a fost
@@ -230,6 +268,8 @@ buton, acțiune, proxy, RSSI). `HOLD-REPEAT` este încă un pachet al unui buton
   [ESPHome Devices: Sonoff BLE](https://devices.esphome.io/devices/sonoff-ble/).
   Decodorul de aici este o implementare independentă. Lista completă a
   surselor și licențelor: [NOTICE.md](NOTICE.md).
+- Codul a fost scris cu ajutorul unui asistent de programare AI (Claude) și
+  testat de autor pe telecomenzi R5 reale, cu proxy-uri Bluetooth ESPHome.
 - Licență: [MIT](LICENSE). Software oferit ca atare, fără nicio garanție.
 - SONOFF și eWeLink sunt mărci ale proprietarilor lor. Proiectul este
   independent și neoficial.

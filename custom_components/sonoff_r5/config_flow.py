@@ -10,11 +10,13 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryData,
     ConfigSubentryFlow,
     SubentryFlowResult,
     UnknownEntry,
@@ -42,7 +44,7 @@ from .const import (
 )
 from .mappings import build_button
 from .panel import panel_path
-from .protocol import ACTIONS, ButtonPress, button_count
+from .protocol import ACTIONS, ButtonPress, button_count, parse
 
 type _Step = Callable[
     [RemoteSubentryFlow, dict[str, Any] | None], Awaitable[SubentryFlowResult]
@@ -71,15 +73,92 @@ class SonoffR5ConfigFlow(ConfigFlow, domain=DOMAIN):
     # 1.2: mappings no longer use the "scene" and "script" kinds of 0.2.
     MINOR_VERSION = 2
 
+    def __init__(self) -> None:
+        """Initialize the flow."""
+        self._press: ButtonPress | None = None
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Confirm and create the entry."""
+        # The same ID as a discovery, so that adding the integration by hand
+        # replaces a discovery the user chose to ignore.
+        await self.async_set_unique_id(DOMAIN)
         if bluetooth.async_scanner_count(self.hass, connectable=False) == 0:
             return self.async_abort(reason="no_scanners")
         if user_input is not None:
             return self.async_create_entry(title="Sonoff R5", data={})
         return self.async_show_form(step_id="user")
+
+    async def async_step_bluetooth(
+        self, discovery_info: BluetoothServiceInfoBleak
+    ) -> ConfigFlowResult:
+        """A remote was heard while the integration is not set up yet.
+
+        Once the integration exists, Home Assistant no longer starts this
+        flow (single config entry); further remotes are added from its page.
+        """
+        await self.async_set_unique_id(DOMAIN)
+        self._abort_if_unique_id_configured()
+        raw = discovery_info.raw
+        if raw is not None:
+            self._press = parse(raw)
+            if self._press is None:
+                return self.async_abort(reason="not_supported")
+        # Without raw data (a scanner that does not provide it) the remote
+        # cannot be identified here; the integration is still offered.
+        self.context["title_placeholders"] = {
+            "name": self._press.model if self._press else "Sonoff R5"
+        }
+        return await self.async_step_bluetooth_confirm()
+
+    async def async_step_bluetooth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm the discovery; add the remote that was heard, if known."""
+        press = self._press
+        if press is None:
+            if user_input is not None:
+                return self.async_create_entry(title="Sonoff R5", data={})
+            self._set_confirm_only()
+            return self.async_show_form(step_id="bluetooth_confirm_plain")
+        if user_input is not None:
+            return self.async_create_entry(
+                title="Sonoff R5",
+                data={},
+                subentries=[
+                    ConfigSubentryData(
+                        data={
+                            CONF_DEVICE_ID: press.device_id,
+                            CONF_MODEL: press.model,
+                            CONF_MAPPINGS: [],
+                        },
+                        subentry_type=SUBENTRY_REMOTE,
+                        title=user_input[CONF_NAME].strip() or press.device_id,
+                        unique_id=press.device_id,
+                    )
+                ],
+            )
+        return self.async_show_form(
+            step_id="bluetooth_confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_NAME, default=f"{press.model} {press.device_id[-4:]}"
+                    ): str
+                }
+            ),
+            description_placeholders={
+                "device_id": press.device_id,
+                "model": press.model,
+            },
+        )
+
+    async def async_step_bluetooth_confirm_plain(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm a discovery whose remote could not be identified."""
+        return await self.async_step_bluetooth_confirm(user_input)
 
     @classmethod
     @callback

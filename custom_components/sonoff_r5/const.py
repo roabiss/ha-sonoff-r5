@@ -80,6 +80,9 @@ SWITCHABLE_DOMAINS = [
 # Fired on the event bus for every press; used by the device triggers.
 EVENT_PRESS = "sonoff_r5_press"
 
+# Repairs issue: no scanner delivers raw advertisements, so nothing decodes.
+ISSUE_NO_RAW = "no_raw_advertisements"
+
 # Offered in the editor and in the button form, in this order. Turning on a
 # scene activates it and turning on a script runs it.
 FORM_KINDS = [
