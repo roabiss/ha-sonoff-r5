@@ -51,8 +51,9 @@ PressListener = Callable[[ButtonPress, BluetoothServiceInfoBleak], None]
 # Above this many remembered presses the expired ones are dropped.
 _PURGE_SIZE = 64
 
-# How many received packets are kept for the diagnostics download.
-_RECENT_PACKETS = 20
+# How many presses (and packets that could not be decoded) are kept for the
+# diagnostics download. The copies of a press are counted on its entry.
+_RECENT_EVENTS = 20
 
 
 @dataclass(slots=True)
@@ -108,7 +109,9 @@ class R5Hub:
             ),
             0,
         )
-        self.recent: deque[dict[str, Any]] = deque(maxlen=_RECENT_PACKETS)
+        self.recent: deque[dict[str, Any]] = deque()
+        # packet key -> the entry of ``recent`` it belongs to
+        self._recent_by_key: dict[bytes, dict[str, Any]] = {}
         self._warned: set[str] = set()
         self._cancel: list[CALLBACK_TYPE] = []
 
@@ -441,24 +444,70 @@ class R5Hub:
         verdict: str,
         press: ButtonPress | None = None,
     ) -> None:
-        """Keep a received packet for the diagnostics download."""
+        """Keep what was received for the diagnostics download.
+
+        One entry per press. A remote repeats every press about ten times and
+        several scanners may hear it, so the copies are counted on the entry
+        of the press instead of pushing older presses out of the list. Further
+        packets of a button that is still held are counted on its long press.
+        """
         raw = service_info.raw
-        item: dict[str, Any] = {
+        source = service_info.source
+        rssi = service_info.rssi
+        entry: dict[str, Any] | None = None
+        if press is not None:
+            entry = self._recent_by_key.get(press.key)
+            if entry is None and verdict == "HOLD-REPEAT":
+                # Belongs to the newest long press of the same button.
+                entry = next(
+                    (
+                        item
+                        for item in reversed(self.recent)
+                        if item.get("remote") == press.device_id
+                        and item.get("button") == press.button
+                        and item.get("action") == "hold"
+                    ),
+                    None,
+                )
+                if entry is not None:
+                    entry["hold_repeats"] += 1
+                    entry["keys"].append(press.key)
+                    self._recent_by_key[press.key] = entry
+        elif self.recent and self.recent[-1]["verdict"] == verdict:
+            # Copies of a packet that could not be decoded.
+            last = self.recent[-1]
+            if last["raw"] == (raw.hex() if raw else None):
+                entry = last
+        if entry is not None:
+            entry["copies"] += 1
+            previous = entry["heard_by"].get(source)
+            if previous is None or rssi > previous:
+                entry["heard_by"][source] = rssi
+            return
+
+        entry = {
             "time": monotonic(),
             "verdict": verdict,
-            "source": service_info.source,
-            "rssi": service_info.rssi,
+            "copies": 1,
+            "heard_by": {source: rssi},
             "raw": raw.hex() if raw else None,
+            "keys": [],
         }
         if press is not None:
-            item.update(
+            entry.update(
                 remote=press.device_id,
                 model=press.model,
                 button=press.button,
                 action=press.action,
                 sequence=press.sequence,
+                hold_repeats=0,
             )
-        self.recent.append(item)
+            entry["keys"].append(press.key)
+            self._recent_by_key[press.key] = entry
+        self.recent.append(entry)
+        while len(self.recent) > _RECENT_EVENTS:
+            for key in self.recent.popleft()["keys"]:
+                self._recent_by_key.pop(key, None)
 
     @callback
     def _async_raise_no_raw_issue(self) -> None:

@@ -5,9 +5,9 @@ Status checked on 2026-12-06.
 ## This project
 
 Code, tests, documentation and artwork in this repository are released under
-the MIT License (see `LICENSE`). The logo (`assets/logo.svg` and the files in
-`custom_components/sonoff_r5/brand/`) is original artwork made for this
-project and is covered by the same license.
+the MIT License (see `LICENSE`). The logo and the icon (`assets/logo.svg`,
+`assets/icon.svg` and the files in `custom_components/sonoff_r5/brand/`) are
+original artwork made for this project, covered by the same license.
 
 ## Sources used
 

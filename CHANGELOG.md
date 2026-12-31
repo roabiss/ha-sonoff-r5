@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1
+
+Restart Home Assistant after updating.
+
+- Diagnostics: the download lists the last 20 presses instead of the last 20 packets. A remote sends every press about ten times, so the old list held only the last two presses. Each press now shows how many copies arrived and which scanners heard it, strongest first; further packets of a held button are counted on its long press
+- The icon in the integrations list has a transparent background; the logo is unchanged
+
 ## 0.8.0
 
 Restart Home Assistant after updating.

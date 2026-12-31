@@ -128,8 +128,9 @@ RSSI). `HOLD-REPEAT` is a further packet of a button that is still held.
 For a bug report, also attach the diagnostics: on the integration page, the
 three-dot menu → **Download diagnostics**. The file lists your remotes and
 proxies, counters (received, duplicates, not decodable…) and the last 20
-packets. Remote IDs are shortened in it, because whoever knows the full ID of
-a remote can imitate it.
+presses, each with the number of copies received and the proxies that heard
+it. Remote IDs are shortened in it, because whoever knows the full ID of a
+remote can imitate it.
 
 If a remote is only heard by a Bluetooth adapter that does not provide raw
 advertisements, its presses cannot be decoded. As long as no adapter or proxy
@@ -258,7 +259,7 @@ buton, acțiune, proxy, RSSI). `HOLD-REPEAT` este încă un pachet al unui buton
 La un raport de eroare atașează și diagnosticul: în pagina integrării, meniul
 cu trei puncte → **Descarcă diagnosticele**. Fișierul conține telecomenzile și
 proxy-urile tale, contoare (primite, duplicate, nedecodabile…) și ultimele 20
-de pachete. Identificatorii telecomenzilor apar prescurtat, pentru că cine
+de apăsări, fiecare cu numărul de copii primite și proxy-urile care au auzit-o. Identificatorii telecomenzilor apar prescurtat, pentru că cine
 știe identificatorul complet al unei telecomenzi o poate imita.
 
 Dacă o telecomandă este auzită doar de un adaptor Bluetooth care nu furnizează

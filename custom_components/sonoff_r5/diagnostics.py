@@ -57,9 +57,19 @@ async def async_get_config_entry_diagnostics(
     }
     recent = []
     for item in hub.recent:
-        shown = {key: value for key, value in item.items() if key != "time"}
+        shown = {
+            key: value
+            for key, value in item.items()
+            if key not in ("time", "keys", "heard_by")
+        }
         shown["seconds_ago"] = round(now - item["time"], 1)
-        shown["source"] = hub.scanner_name(item["source"])
+        # Which scanners heard it, strongest first, with their best signal.
+        shown["heard_by"] = [
+            {"scanner": hub.scanner_name(source), "rssi": rssi}
+            for source, rssi in sorted(
+                item["heard_by"].items(), key=lambda pair: -pair[1]
+            )
+        ]
         shown["raw"] = _mask_raw(item["raw"], device_ids)
         if "remote" in shown:
             shown["configured"] = shown["remote"] in hub.configured_ids()
@@ -82,5 +92,5 @@ async def async_get_config_entry_diagnostics(
             hub.scanner_name(source) for source in hub.sources_without_raw
         ),
         "counters": dict(hub.counters),
-        "recent_packets": recent,
+        "recent": recent,
     }
