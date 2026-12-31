@@ -4,7 +4,7 @@
 
 [![Release](https://img.shields.io/github/v/release/roabiss/ha-sonoff-r5?style=for-the-badge)](https://github.com/roabiss/ha-sonoff-r5/releases)
 [![License](https://img.shields.io/github/license/roabiss/ha-sonoff-r5?style=for-the-badge)](LICENSE)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5?style=for-the-badge)](https://hacs.xyz)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5?style=for-the-badge)](https://hacs.xyz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/roabiss/ha-sonoff-r5/validate.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/roabiss/ha-sonoff-r5/actions/workflows/validate.yml)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8%2B-18BCF2?style=for-the-badge)](https://www.home-assistant.io)
 
@@ -47,12 +47,16 @@ the ESP, no MQTT, no eWeLink gateway.
 
 ## Installation
 
-**Marketplace (Home Assistant 2026.11 and newer):** Settings → Marketplace →
-add `https://github.com/roabiss/ha-sonoff-r5` as a custom repository of type
-*Integration*. Install “Sonoff R5”, then restart Home Assistant.
+On Home Assistant 2026.11 and newer the Marketplace is built in (Settings →
+Marketplace); on older versions use HACS, with the *Open this repository in
+HACS* button above or by hand:
 
-**HACS (older versions):** use the *Open this repository in HACS* button above,
-or HACS → menu → Custom repositories → add the same address as *Integration*.
+1. Settings → Marketplace (or HACS): search for **Sonoff R5**.
+2. Install it and restart Home Assistant.
+
+The integration is in the default HACS list. If the search does not find it
+yet, add `https://github.com/roabiss/ha-sonoff-r5` under **Custom
+repositories**, type **Integration**.
 
 **Manual:** copy `custom_components/sonoff_r5` into the `custom_components`
 folder of your Home Assistant configuration, then restart.
@@ -187,12 +191,15 @@ fără MQTT, fără gateway eWeLink.
 
 ## Instalare
 
-**Marketplace (Home Assistant 2026.11 sau mai nou):** Setări → Marketplace →
-adaugă `https://github.com/roabiss/ha-sonoff-r5` ca repository personalizat de
-tip *Integration* → instalează „Sonoff R5” → repornește Home Assistant.
+De la Home Assistant 2026.11, Marketplace este inclus (Setări → Marketplace);
+pe versiuni mai vechi se folosește HACS.
 
-**HACS (versiuni mai vechi):** HACS → meniu → Custom repositories → adaugă
-aceeași adresă ca *Integration*.
+1. Setări → Marketplace (sau HACS): caută **Sonoff R5**.
+2. Instalează integrarea și repornește Home Assistant.
+
+Integrarea este în lista implicită HACS. Dacă nu apare încă la căutare, adaugă
+`https://github.com/roabiss/ha-sonoff-r5` la **Custom repositories**, tip
+**Integration**.
 
 **Manual:** copiază `custom_components/sonoff_r5` în folderul
 `custom_components` din configurația Home Assistant, apoi repornește.
