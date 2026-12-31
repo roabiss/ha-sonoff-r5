@@ -1391,14 +1391,20 @@ async def test_diagnostics_show_what_was_received_without_the_remote_ids(hass):
         {"name": "R5.2", "model": "R5", "id": "****C3D4", "mappings": []}
     ]
     assert data["scanners_without_raw"] == [PROXY_A]
-    verdicts = [item["verdict"] for item in data["recent_packets"]]
-    assert verdicts == ["PRESS", "DUPLICATE", "IGNORED", "NO-RAW"]
-    press = data["recent_packets"][0]
+    # One entry per press: its copy is counted on it, not listed.
+    verdicts = [item["verdict"] for item in data["recent"]]
+    assert verdicts == ["PRESS", "IGNORED", "NO-RAW"]
+    press = data["recent"][0]
     assert press["button"] == 4 and press["action"] == "short"
-    assert press["source"] == PROXY_A and press["rssi"] == -60
+    assert press["copies"] == 2
+    assert press["heard_by"] == [
+        {"scanner": PROXY_A, "rssi": -60},
+        {"scanner": PROXY_B, "rssi": -80},
+    ]
     assert press["configured"] is True
     assert press["raw"] == B4_FIRST.replace("a1b2c3d4", "xxxxc3d4")
-    assert data["recent_packets"][3]["raw"] is None
+    assert data["recent"][2]["raw"] is None
+    assert "keys" not in press and "time" not in press
     # A diagnostics file gets shared: the full remote ID must not be in it.
     assert "a1b2c3d4" not in str(data).lower()
 
@@ -1411,8 +1417,53 @@ async def test_diagnostics_hide_the_id_of_a_remote_that_was_not_added(hass):
     data = await async_get_config_entry_diagnostics(hass, entry)
     assert data["counters"]["presses"] == 1
     assert data["counters"]["unconfigured"] == 1
-    assert data["recent_packets"][0]["configured"] is False
+    assert data["recent"][0]["configured"] is False
     assert "a1b2c3d4" not in str(data).lower()
+
+
+async def test_diagnostics_keep_the_last_presses_not_the_last_packets(hass):
+    entry = await _setup(hass)
+    hub = entry.runtime_data
+    # 25 presses, each sent ten times and heard by two proxies, as in real use.
+    for counter in range(25):
+        raw = _packet(1 + counter % 6, 0, counter)
+        for _ in range(10):
+            _inject(hass, PROXY_A, raw, rssi=-60)
+            _inject(hass, PROXY_B, raw, rssi=-85)
+    await hass.async_block_till_done()
+
+    data = await async_get_config_entry_diagnostics(hass, entry)
+    assert data["counters"]["presses"] == 25
+    assert data["counters"]["duplicates"] == 25 * 19
+    recent = data["recent"]
+    assert len(recent) == 20
+    assert [item["sequence"] for item in recent] == [0xFF - n for n in range(5, 25)]
+    assert all(item["verdict"] == "PRESS" and item["copies"] == 20 for item in recent)
+    assert recent[-1]["heard_by"] == [
+        {"scanner": PROXY_A, "rssi": -60},
+        {"scanner": PROXY_B, "rssi": -85},
+    ]
+    # What dropped out of the list is forgotten, nothing piles up.
+    assert len(hub._recent_by_key) == 20
+
+
+async def test_diagnostics_count_a_held_button_on_its_long_press(hass):
+    entry = await _setup(hass)
+    clock = 1000.0
+    with patch("custom_components.sonoff_r5.hub.monotonic", lambda: clock):
+        for counter in range(5):  # one long hold: a new packet every 0.5 s
+            for _ in range(3):
+                _inject(hass, PROXY_A, _packet(3, 2, counter))
+            clock += 0.5
+        await hass.async_block_till_done()
+        data = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert data["counters"]["presses"] == 1
+    assert data["counters"]["hold_repeats"] == 4
+    (hold,) = data["recent"]
+    assert hold["verdict"] == "PRESS" and hold["action"] == "hold"
+    assert hold["hold_repeats"] == 4
+    assert hold["copies"] == 15
 
 
 async def test_repair_issue_while_no_scanner_gives_raw_advertisements(hass):
