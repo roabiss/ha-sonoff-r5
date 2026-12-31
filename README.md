@@ -128,8 +128,9 @@ RSSI). `HOLD-REPEAT` is a further packet of a button that is still held.
 For a bug report, also attach the diagnostics: on the integration page, the
 three-dot menu → **Download diagnostics**. The file lists your remotes and
 proxies, counters (received, duplicates, not decodable…) and the last 20
-presses, each with the number of copies received and the proxies that heard it. Remote IDs are shortened in it, because whoever knows the full ID of
-a remote can imitate it.
+presses, each with the number of copies received and the proxies that heard
+it. Remote IDs are shortened in it, because whoever knows the full ID of a
+remote can imitate it.
 
 If a remote is only heard by a Bluetooth adapter that does not provide raw
 advertisements, its presses cannot be decoded. As long as no adapter or proxy
